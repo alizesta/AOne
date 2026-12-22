@@ -483,6 +483,10 @@ export interface CommandPayloadMap {
     "conversation_id": string;
     "turn_id": string;
   };
+  "console.report": {
+    "level"?: "warning" | "error";
+    "message": string;
+  };
   "console.clear": Record<string, never>;
   "desktop.kill": {
     "engaged"?: boolean;
