@@ -1476,7 +1476,7 @@ export default function ChatWorkspace({ locale = "fa", onActiveCharacterChange }
       await new Promise(resolve => window.setTimeout(resolve, 200));
     }
     const detail = String(latest?.last_error_message || latest?.last_error_code || "").trim();
-    throw new Error(detail || "Gemini Live did not become ready within 36 seconds.");
+    throw new Error(detail || "Gemini Live did not become ready within 80 seconds.");
   };
   const captureScreen = async () => {
     if (isBusy || attachmentBusy || !activeCharacterRef.current) return;
