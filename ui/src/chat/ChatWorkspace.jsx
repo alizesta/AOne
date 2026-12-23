@@ -1538,7 +1538,11 @@ export default function ChatWorkspace({ locale = "fa", onActiveCharacterChange }
     await call("voice.command", { operation: "stop_primary" }, activeCharacterRef.current);
     setLiveActive(false);
   };
-  const failStatus = error => setStatusMessage(error instanceof Error && error.message ? error.message : (fa ? "عملیات ناموفق بود." : "Operation failed."));
+  const failStatus = error => {
+    const message = error instanceof Error && error.message ? error.message : (fa ? "عملیات ناموفق بود." : "Operation failed.");
+    setStatusMessage(message);
+    setError(message);
+  };
   const toggleLive = async () => {
     if (liveBusy) return;
     setLiveBusy(true);
