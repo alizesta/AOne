@@ -712,3 +712,22 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod name_separator_tests {
+    use super::*;
+    fn names(text: &str) -> Vec<String> {
+        extract_facts_detailed(text)
+            .unwrap()
+            .into_iter()
+            .filter(|fact| fact.kind == "name")
+            .map(|fact| fact.value)
+            .collect()
+    }
+    #[test]
+    fn object_form_is_not_a_name() {
+        assert!(names("اسم منو فراموش نکن").is_empty());
+        assert_eq!(names("اسم من علی است"), ["علی"]);
+        assert_eq!(names("اسمم: علی"), ["علی"]);
+    }
+}
