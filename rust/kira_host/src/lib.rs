@@ -32,6 +32,7 @@ pub mod identity;
 pub mod kode;
 pub mod memory;
 pub mod memory_observer;
+pub mod memory_tool;
 pub mod mcp;
 pub mod mcp_runtime;
 pub mod mcp_stdio;
