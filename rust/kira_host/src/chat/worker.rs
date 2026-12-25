@@ -811,6 +811,7 @@ impl ChatService {
                     Outcome::Completed,
                     &text,
                 );
+                self.summarize_old_messages(character);
             }
             Run::Cancelled { partial } => {
                 if !partial.is_empty() {
