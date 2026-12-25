@@ -792,7 +792,7 @@ impl ChatService {
         conversation: &str,
     ) -> Result<(u64, u64, u64), String> {
         let history = self.store.recent(character, conversation, COMPACTION_HISTORY_LIMIT)?;
-        self.compact_messages(character, conversation, history)
+        self.compact_messages(character, conversation, history, &self.compaction_cancel)
     }
 
     fn compact_messages(
@@ -800,6 +800,7 @@ impl ChatService {
         character: &str,
         conversation: &str,
         history: Vec<Message>,
+        cancel: &AtomicBool,
     ) -> Result<(u64, u64, u64), String> {
         if history.is_empty() || (history.len() == 1 && history[0].role == "assistant") {
             return Err("There is no new conversation history to compact.".to_owned());
