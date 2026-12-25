@@ -776,7 +776,9 @@ async fn run_one_session(
                     }
                     control.event("recoverable_error", json!({"message": event}));
                 }
-                if let Some(packet) = audio.read_input_packet(0) {
+                // Drain everything captured: a packet lasts one tick, so taking only one would keep
+                // any backlog (connect time, a slow video send) as permanent speech delay.
+                while let Some(packet) = audio.read_input_packet(0) {
                     let mut pcm = Vec::with_capacity(INPUT_PACKET_BYTES);
                     for sample in packet {
                         pcm.extend_from_slice(&sample.to_le_bytes());
@@ -805,6 +807,8 @@ async fn run_one_session(
                     }
                 }
                 while let Some(message) = control.take_tool_response() {
+                    let answered = message["toolResponse"]["functionResponses"].as_array().map_or(0, Vec::len);
+                    open_tools = open_tools.saturating_sub(answered);
                     if send_message(&mut writer, Message::Text(message.to_string().into())).await.is_err() {
                         return SessionExit::Reconnect("WebSocket tool response send failed or timed out".to_owned());
                     }
@@ -966,9 +970,13 @@ async fn run_one_session(
                             }
                         }
                         if let Some(call) = value.get("toolCall") {
+                            open_tools += call["functionCalls"].as_array().map_or(0, Vec::len);
+                            // A long tool (desktop_task) is not a stalled reply; do not reconnect.
+                            pending_response_since = None;
                             control.event("tool_call", call.clone());
                         }
                         if let Some(cancel) = value.get("toolCallCancellation") {
+                            open_tools = open_tools.saturating_sub(cancel["ids"].as_array().map_or(0, Vec::len));
                             control.event("tool_call_cancellation", cancel.clone());
                         }
                         if let Some(usage) = value.get("usageMetadata") {
