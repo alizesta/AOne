@@ -749,6 +749,8 @@ async fn run_one_session(
     let connected_at = Instant::now();
     let mut stable_reported = false;
     let mut pending_response_since: Option<Instant> = None;
+    // Tool calls the model is still waiting on; silence is expected while they run.
+    let mut open_tools = 0usize;
 
     loop {
         if control.stopped.load(Ordering::Acquire) {
