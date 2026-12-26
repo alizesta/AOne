@@ -1,8 +1,8 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { GlassButton, GlassPanel, GlassSelect } from "@aone/glass";
-import { ensureGeminiLiveSession, isGeminiLiveReady } from "@aone/settings";
+import { GlassButton, GlassPanel, GlassSelect } from "@kira/glass";
+import { ensureGeminiLiveSession, isGeminiLiveReady } from "@kira/settings";
 import { call as callCore } from "../bridge/call.js";
-import { useI18n } from "@aone/i18n";
+import { useI18n } from "@kira/i18n";
 
 const AdvancedVoicePage = lazy(() => import("./VoicePage.jsx"));
 
@@ -121,8 +121,6 @@ export default function VoiceControlPage() {
   const [error, setError] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const statusPollInFlight = useRef(false);
-  // Set when a full load failed, so the first status poll that succeeds loads again.
-  const reloadNeeded = useRef(false);
 
   const refresh = useCallback(async () => {
     setError("");
@@ -137,10 +135,8 @@ export default function VoiceControlPage() {
       setSettings({ mic_device: String(values.mic_device || ""), output_device: String(values.output_device || "") });
       setDevices(normalizeDevices(nextDevices, values));
       setConnected(true);
-      reloadNeeded.current = false;
     } catch (cause) {
       setConnected(false);
-      reloadNeeded.current = true;
       setError(cause instanceof Error ? cause.message : t.deviceUnavailable);
     } finally {
       setLoading(false);
@@ -157,11 +153,7 @@ export default function VoiceControlPage() {
       if (statusPollInFlight.current) return;
       statusPollInFlight.current = true;
       void callCore("voice.status")
-        .then(value => {
-          if (!active) return;
-          setStatus(record(value));
-          if (reloadNeeded.current) { reloadNeeded.current = false; void refresh(); }
-        })
+        .then(value => { if (active) setStatus(record(value)); })
         .catch(() => {})
         .finally(() => { statusPollInFlight.current = false; });
     }, 1200);
@@ -169,7 +161,7 @@ export default function VoiceControlPage() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [refresh]);
+  }, []);
 
   const start = async () => {
     if (busy) return;
@@ -243,33 +235,33 @@ export default function VoiceControlPage() {
   const inputValue = String(settings.mic_device || inputDevices.find(item => item.selected)?.setting_value || "");
   const outputValue = String(settings.output_device || outputDevices.find(item => item.selected)?.setting_value || "");
 
-  return <section className="aone-voice-page" dir={fa ? "rtl" : "ltr"}>
-    <header className="aone-voice-header">
+  return <section className="kira-voice-page" dir={fa ? "rtl" : "ltr"}>
+    <header className="kira-voice-header">
       <div>
         <h1>{t.title}</h1>
         <p>{t.subtitle}</p>
       </div>
-      <div className="aone-voice-actions">
-        <span className={liveReady ? "aone-voice-dot is-active" : "aone-voice-dot"} />
+      <div className="kira-voice-actions">
+        <span className={liveReady ? "kira-voice-dot is-active" : "kira-voice-dot"} />
         <small>{connected ? t.connected : t.connectingCore}</small>
         <GlassButton disabled={Boolean(busy)} onClick={() => void refresh()}>{t.refresh}</GlassButton>
       </div>
     </header>
 
-    {error && <GlassPanel tier="frost" className="aone-voice-alert" role="alert">
+    {error && <GlassPanel tier="frost" className="kira-voice-alert" role="alert">
       <strong>{t.error}</strong><p>{error}</p>
     </GlassPanel>}
 
-    <div className="aone-voice-grid">
-      <GlassPanel tier="frost" className="aone-voice-card">
+    <div className="kira-voice-grid">
+      <GlassPanel tier="frost" className="kira-voice-card">
         <h2>{t.live}</h2>
-        <div className="aone-voice-route-state">
+        <div className="kira-voice-route-state">
           <strong>{statusLabel}</strong>
           <span>{t.live}</span>
         </div>
         {!liveReady && !opening && Boolean(status?.last_error_detail || status?.last_error_message || status?.last_error_code) &&
-          <p className="aone-voice-error">{String(status?.last_error_detail || status?.last_error_message || status?.last_error_code)}</p>}
-        <div className="aone-voice-actions">
+          <p className="kira-voice-error">{String(status?.last_error_detail || status?.last_error_message || status?.last_error_code)}</p>}
+        <div className="kira-voice-actions">
           <GlassButton tone="accent" disabled={!connected || loading || Boolean(busy) || liveReady || opening || Boolean(activeRoute && activeRoute !== "gemini_live")}
             onClick={() => void start()}>{busy === "start" ? t.busy : t.start}</GlassButton>
           <GlassButton tone="quiet" disabled={!connected || loading || Boolean(busy) || !hasSession}
@@ -277,9 +269,9 @@ export default function VoiceControlPage() {
         </div>
       </GlassPanel>
 
-      <GlassPanel tier="frost" className="aone-voice-card">
+      <GlassPanel tier="frost" className="kira-voice-card">
         <h2>{t.microphone} / {t.speaker}</h2>
-        <label className="aone-voice-field">
+        <label className="kira-voice-field">
           <span>{t.microphone}</span>
           <GlassSelect value={inputValue}
             options={inputDevices.map(item => ({ value: String(item.setting_value), label: deviceLabel(item) }))}
@@ -287,7 +279,7 @@ export default function VoiceControlPage() {
             disabled={!connected || Boolean(busy) || hasSession || !inputDevices.length}
             onChange={value => void selectDevice("input", value)} />
         </label>
-        <label className="aone-voice-field">
+        <label className="kira-voice-field">
           <span>{t.speaker}</span>
           <GlassSelect value={outputValue}
             options={outputDevices.map(item => ({ value: String(item.setting_value), label: deviceLabel(item) }))}
@@ -300,12 +292,12 @@ export default function VoiceControlPage() {
       </GlassPanel>
     </div>
 
-    <details className="aone-voice-advanced" onToggle={event => setAdvancedOpen(event.currentTarget.open)}>
-      <summary className="aone-voice-note">
+    <details className="kira-voice-advanced" onToggle={event => setAdvancedOpen(event.currentTarget.open)}>
+      <summary className="kira-voice-note">
         <strong>{t.advanced}</strong>
         <small> · {t.advancedHint}</small>
       </summary>
-      {advancedOpen && <Suspense fallback={<p className="aone-voice-note" role="status">{t.busy}</p>}>
+      {advancedOpen && <Suspense fallback={<p className="kira-voice-note" role="status">{t.busy}</p>}>
         <AdvancedVoicePage />
       </Suspense>}
     </details>

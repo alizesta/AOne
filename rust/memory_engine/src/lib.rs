@@ -1,4 +1,4 @@
-//! AOne's character-isolated long-term memory storage engine.
+//! Kira's character-isolated long-term memory storage engine.
 mod error;
 pub mod extract;
 mod ids;
@@ -13,7 +13,7 @@ pub mod vectors;
 
 pub use error::MemoryError;
 pub use ids::FactId;
-pub use aone_core::CharacterId;
+pub use kira_core::CharacterId;
 pub use store::{
     EvidenceRecord, FactDraft, FactRecord, HabitRecord, MemoryCounts, MemoryStore, SummaryRecord,
     VoiceSampleRecord, SCHEMA_VERSION,

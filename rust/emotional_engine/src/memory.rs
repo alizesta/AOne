@@ -549,7 +549,7 @@ mod tests {
             &owner,
             "m-1",
             MemoryKind::CharacterEmotion,
-            "AOne was concerned",
+            "Kira was concerned",
             60.0,
             10,
             None,

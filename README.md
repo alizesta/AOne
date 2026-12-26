@@ -1,50 +1,59 @@
 [فارسی](README.fa.md) · [Documentation index](docs/README.md)
 
-# Project AOne
+# Project Kira
 
-AOne is a standalone Windows desktop assistant built with React/TypeScript, Tauri 2 and a Rust Host/Application Runtime. Its active product identity is AOne only.
-
-AOne is not a coding agent or development environment. Kode/AOne Code, IDE/workspace, writable project registry and source-writing tools are retired. Chat cannot edit source, execute Shell, compile or run tests. There is no living or animated character presentation: no Live2D/VRM, 2D/3D model, dance, motion, emote, mood card or visual Emotion controller. Floating aura/orb/light presentation is out of scope. Legacy Ren/Mika conversations and Memory data are preserved without exposing those identities in the product.
+Kira is a Windows 11 desktop companion built around a React/TypeScript interface, Tauri 2 and a Rust Host/Application Runtime. It provides character-aware chat, model routing, persistent domain state, voice, News/AIWU, bounded research, MCP tools and a workspace-scoped coding agent.
 
 ## Install and launch
 
-1. Run `install.bat` and select the permanent data directory.
-2. The installer builds the Rust desktop application and Web UI. Optional local speech assets are installed separately.
-3. Start with `start_aone.bat`.
-4. Update with `update_aone.bat`; updates use `new-main` and preserve the selected data directory.
+1. Run install.bat and select the permanent data directory.
+2. The installer builds the Rust desktop application and Web UI. Optional local Piper voice assets are installed separately.
+3. Start with start_kira.bat (or the supported VBS launcher).
+4. Update with update_kira.bat. Updates require the new-main branch and preserve the selected data directory.
 
-Do not move databases or credential files while AOne is running. Installer/update completion alone is not proof of Windows runtime acceptance.
+Do not move databases or credential files while Kira is running. An installer or update completing is not proof that owner-machine runtime acceptance passed.
 
 ## Architecture
 
-React/TypeScript → Tauri 2 → Rust Host → Rust Application Runtime → domain services and adapters.
+React/TypeScript → Tauri 2 → Rust Host → Rust Application Runtime → domain crates.
 
-- Host owns OS, process, network, device and persistence adapters.
+- The Host owns concrete OS, process, network and persistence adapters.
 - Application/domain crates own typed use cases, contracts and domain state.
-- UI communicates through `aone/ui_bridge/ui-bridge-v1.schema.json` and generated TypeScript contracts.
-- Chat, Memory, internal Emotion, Settings and provider routing have separate state ownership.
-- Self-inspection is bounded and read-only: AOne can search/read its own source checkout and inspect runtime diagnostics, but cannot edit source, execute Shell, compile or run tests.
+- The UI communicates through the versioned schema at kira/ui_bridge/ui-bridge-v1.schema.json and generated TypeScript contracts.
+- Chat, Memory, Emotion, Settings, Research and provider routing keep separate state ownership.
 
-See [Architecture Reference](docs/ARCHITECTURE_REFERENCE.md), [Neural Architecture](docs/KIRA_NEURAL_ARCHITECTURE.html) and [Rust workspace](rust/README.md).
+See [Architecture Reference](docs/ARCHITECTURE_REFERENCE.md) and [Rust workspace](rust/README.md).
+
+## Models and routes
+
+Local and cloud routes are selected through explicit policy. Local-only is the safe default; cloud use requires the configured permission. A provider record is not automatically an executable route: a compatible driver must be registered. Credentials are stored through the protected Settings flow and are not part of ordinary settings export.
+
+See [Provider and Route Manager](docs/ROUTE_MANAGER_GUIDE.md), [Character and Intelligence](docs/CHARACTER_INTELLIGENCE_REFERENCE.md) and [Settings and Secrets](docs/SETTINGS_SECRETS_ARCHITECTURE.md).
 
 ## Main capabilities
 
-- **Chat and reasoning:** scoped conversations, bounded message queue, Stop, attachments, tool progress and approval feedback.
-- **Model selection:** eligible Free Gemini Chat models can be selected beside the composer; model-specific Effort levels appear only when supported. Newly discovered Free models are enabled automatically; Paid preferences are not changed. Free eligibility is not a quota guarantee.
-- **Memory and internal Emotion:** AOne-scoped cognitive context and persistence; no visual mood/avatar presentation.
-- **Voice:** local speech components when installed; Gemini Live is a separate real-time voice session. Current Live startup prefers `gemini-4-live`, then `gemini-live-1`, then `gemini-3.8-live` when a handshake fails.
-- **Vision/Eye:** one-shot screenshots and opt-in continuous Eye. Default Eye cadence is 2 seconds, capped at 30 frames/minute. Images remain Conversation-scoped and route only to models with Vision capability.
-- **Desktop tools:** Live can use authorized desktop tools directly or delegate a larger task to the bounded `desktop_task` Computer Use loop. Standing Access can persist across restarts; Kill Switch revokes it and sensitive actions still require approval.
-- **MCP and diagnostics:** configured external tools, structured logs and read-only self-inspection.
+- **Chat and characters:** character-scoped conversations and separate Kira/Ren/Mika state.
+- **Memory and Emotion:** domain-owned persistence and typed character-aware state.
+- **Voice:** local speech components when installed; Gemini Live is a separate cloud-connected session.
+- **News and AIWU:** source-aware collection, editorial generation, provenance and character-specific presentation.
+- **Research:** an opt-in Rust safe-fetch/research foundation with URL policy, bounded extraction, ranking and provenance. The workspace currently marks its production Host use-case integration as pending; do not assume the full user-facing Research workflow is enabled.
+- **MCP:** configured stdio or Streamable HTTP servers; tool calls pass through the shared Capability Broker and owner-approval path.
+- **Kira Code:** bounded project workspace, explicit approvals and supported validation commands.
 
-Voice controls are opened from Settings, not the main sidebar. Appearance Settings include a selectable font picker. A full-screen visual answer may place the Reply Island next to a referenced point; its internal marker is hidden from the user.
+Vision has two distinct paths: a user-requested one-shot desktop snapshot and an opt-in continuous Eye stream routed through the Host-owned VisionLiveController into the active Gemini Live session. An explicit screenshot request captures once even when Eye is off; it does not enable Eye, start Live or activate the microphone. The snapshot is delivered as an ephemeral image in Chat, while foreground-window identity, allowlist/blocklist and sensitive-window privacy checks remain enforced. Continuous Eye requires its own explicit consent, enabled Eye setting, available capture and ready Gemini Live route; it is not a background recorder and is dormant by default. Kira's Live desktop tools reuse the existing ToolPort, Capability Authorizer and per-action approval path. See [One-shot Desktop Screenshot Delivery](docs/DESKTOP_SCREENSHOT_FLOW.md) for the capture/consent lifecycle, image event contract, UI behavior and regression evidence. Owner-machine Windows acceptance remains a separate gate. General Desktop Automation and File Agent guides from the retired Python path are no longer maintained as current product capabilities.
 
-See [Chat Architecture](docs/CHAT_ARCHITECTURE_REFERENCE.md), [Runtime Reference](docs/RUNTIME_REFERENCE.md), [UI Reference](docs/UI_REFERENCE.md), [AOne Intelligence](docs/CHARACTER_INTELLIGENCE_REFERENCE.md), [Provider and Route Manager](docs/ROUTE_MANAGER_GUIDE.md), [Settings and Secrets](docs/SETTINGS_SECRETS_ARCHITECTURE.md) and [MCP Server Integration](docs/MCP_AGENTS.md).
+See [Runtime Reference](docs/RUNTIME_REFERENCE.md), [Web Research](docs/WEB_RESEARCH.md), [MCP Server Integration](docs/MCP_AGENTS.md) and [KSE Operations](docs/KSE_OPERATIONS_REFERENCE.md).
+
+## Language and character behavior
+
+UI language, response language, speech-recognition language and TTS voice are independent. Changing the UI language does not automatically change the spoken voice or conversation language.
+
+See [Operations Guide](docs/OPERATIONS_GUIDE.md) and [Character and Intelligence Reference](docs/CHARACTER_INTELLIGENCE_REFERENCE.md).
 
 ## Development checks
 
-UI scripts are defined in `ui/package.json`. From `ui/` run `npm test`, `npm run contracts:check`, `npm run typecheck` and `npm run build`.
+The current UI scripts are defined in ui/package.json. From ui/ run npm test, npm run contracts:check, npm run typecheck and npm run build.
 
-Rust format/check/test/Clippy commands are documented in [rust/README.md](rust/README.md). Small documentation/comment-only changes do not require a GitHub Actions run. Cross-module, runtime, security, concurrency, protocol, dependency, build/release and platform-integration changes require proportionate verification. Windows-only installer, Credential Manager, audio, capture and WebView2 behavior must be verified on Windows.
+Rust format/check/test/Clippy commands are documented in [rust/README.md](rust/README.md). Windows-only installer, Credential Manager, audio-device, capture, WebView and migration checks must run on the supported Windows environment. A test definition or source review is not a test pass.
 
 The root [PROJECT_TRACKER.md](PROJECT_TRACKER.md) is the only active task-status source.

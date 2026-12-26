@@ -1,4 +1,4 @@
-//! AOne's deterministic emotional-state core.
+//! Deterministic emotional-state core shared by Kira, Ren, and Mika.
 //!
 //! The engine owns numerical state transitions. Language models may interpret
 //! context and suggest expression, but they never directly mutate this state.

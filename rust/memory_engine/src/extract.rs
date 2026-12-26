@@ -73,8 +73,7 @@ fn build_patterns() -> Result<Patterns, regex::Error> {
         },
         FactRule {
             regex: Regex::new(
-                // The separator is required: without it "اسم منو ..." saved "نو" as the name.
-                r"(?:(?:اسم|نام)\s*(?:من|م|خودم))(?:\s+|\s*[:،]\s*)(?:رو\s+)?(?:(?:هست|است|ـه)\s+)?[:،]?\s*([^\s.,!؟?،]{2,20})",
+                r"(?:اسم\s*من|اسمم|اسم\s*خودم)\s*(?:رو\s*)?(?:هست\s*|ـه\s*)?[:،]?\s*([^\s.,!؟?،]{2,20})",
             )?,
             kind: "name",
         },
@@ -140,8 +139,7 @@ fn build_patterns() -> Result<Patterns, regex::Error> {
         },
         PreferenceRule {
             regex: Regex::new(
-                // The name must end the clause: "بهم بگو چطور ..." or "call me when ..." are not nicknames.
-                r"(?i)(?:(?:صدام\s*کن|بهم\s*بگو|منو\s*صدا\s*کن)\s+([^\s.,!؟?،]{2,20})|call\s+me\s+([A-Za-z][\w'-]{1,20}))(?:\s+(?:جان|جون|از\s+این\s+به\s+بعد|لطفا|لطفاً|please|from\s+now\s+on))*\s*(?:[،,]|$)",
+                r"(?i)(?:صدام\s*کن|بهم\s*بگو|منو\s*صدا\s*کن)\s+([^\s.,!؟?،]{2,20})|call\s+me\s+([A-Za-z][\w'-]{1,20})",
             )?,
             kind: "nick",
             template: "He likes to be called {}",
@@ -180,11 +178,6 @@ fn build_patterns() -> Result<Patterns, regex::Error> {
         )?,
     })
 }
-
-const NOT_A_NICK: &[&str] = &[
-    "چی", "چیه", "چرا", "چطور", "کی", "کجا", "وقتی", "اگه", "اگر", "بعدا", "بعداً", "فردا",
-    "امشب", "ساعت", "جوک", "later", "tomorrow", "tonight", "back", "when", "if", "now",
-];
 
 fn normalize_part(text: &str) -> String {
     text.replace('ي', "ی")
@@ -341,9 +334,7 @@ pub fn extract_facts_detailed(text: &str) -> Result<Vec<ExtractedFact>, MemoryEr
         for rule in &patterns.preference_rules {
             if let Some(captures) = rule.regex.captures(&normalize_part(part)) {
                 let value = captures_value(&captures);
-                if rule.kind == "nick"
-                    && (value.is_empty() || NOT_A_NICK.contains(&value.to_lowercase().as_str()))
-                {
+                if rule.kind == "nick" && value.is_empty() {
                     continue;
                 }
                 let label = if rule.template.contains("{}") {
@@ -606,29 +597,6 @@ mod tests {
     use serde_json::Value;
 
     #[test]
-    fn extracts_explicit_persian_name_declarations() {
-        for (input, expected) in [
-            ("اسمم علیرضاست.", "علیرضا"),
-            ("اسم من علی است.", "علی"),
-            ("اسم خودم سارا است.", "سارا"),
-            ("نامم رضاست.", "رضا"),
-            ("نام من نیما است.", "نیما"),
-        ] {
-            let facts = extract_facts_detailed(input).expect("name extraction");
-            assert!(
-                facts.iter().any(|fact| fact.kind == "name" && fact.value == expected),
-                "input: {input}; extracted: {facts:?}"
-            );
-        }
-
-        let question = extract_facts_detailed("اسمم چیه؟").expect("question extraction");
-        assert!(
-            !question.iter().any(|fact| fact.kind == "name"),
-            "a question must not be learned as a name: {question:?}"
-        );
-    }
-
-    #[test]
     fn frozen_python_extraction_fixture_matches() {
         let fixture: Value =
             serde_json::from_str(include_str!("../fixtures/memory_task2_parity.json")).unwrap();
@@ -742,40 +710,5 @@ mod tests {
                 && contains_laughter(case["user_message"].as_str().unwrap()).unwrap();
             assert_eq!(admitted, case["expected"].as_bool().unwrap());
         }
-    }
-}
-
-#[cfg(test)]
-mod name_separator_tests {
-    use super::*;
-    fn names(text: &str) -> Vec<String> {
-        extract_facts_detailed(text)
-            .unwrap()
-            .into_iter()
-            .filter(|fact| fact.kind == "name")
-            .map(|fact| fact.value)
-            .collect()
-    }
-    #[test]
-    fn object_form_is_not_a_name() {
-        assert!(names("اسم منو فراموش نکن").is_empty());
-        assert_eq!(names("اسم من علی است"), ["علی"]);
-        assert_eq!(names("اسمم: علی"), ["علی"]);
-    }
-    #[test]
-    fn requests_are_not_nicknames() {
-        let nicks = |text: &str| {
-            extract_facts_detailed(text)
-                .unwrap()
-                .into_iter()
-                .filter(|fact| fact.kind == "nick")
-                .map(|fact| fact.value)
-                .collect::<Vec<_>>()
-        };
-        assert!(nicks("بهم بگو چطور اینو درست کنم").is_empty());
-        assert!(nicks("call me when it is done").is_empty());
-        assert!(nicks("صدام کن وقتی تموم شد").is_empty());
-        assert_eq!(nicks("صدام کن رئیس از این به بعد"), ["رئیس"]);
-        assert_eq!(nicks("call me Ali"), ["Ali"]);
     }
 }

@@ -1,5 +1,5 @@
 //! Public KR-07 contracts: bounded explicit-feedback learning, isolation and rollback.
-use aone_emotional_engine::{
+use kira_emotional_engine::{
     ChangeCause, CharacterId, CharacterProfile, CharacterState, EmotionEvent, EmotionEventPayload,
     EventApplyOutcome, EventProvenance, FeedbackCategory, FeedbackEvidence, LearningError,
     LearningOutcome, LearningPolicy,
@@ -356,31 +356,31 @@ fn invalid_or_backwards_time_is_rejected_without_mutation() {
 fn learning_is_scoped_to_one_character() {
     let kira = id("kira");
     let ren = id("ren");
-    let mut aone_state = fast_state("kira", &[]);
+    let mut kira_state = fast_state("kira", &[]);
     let mut ren_state = fast_state("ren", &[]);
     let ren_pristine = ren_state.learning(&ren).unwrap().clone();
-    let identity = aone_state.profile().clone();
+    let identity = kira_state.profile().clone();
 
     let evidence = FeedbackEvidence::explicit(FeedbackCategory::LikedSupport);
     assert_eq!(
-        aone_state.record_trait_feedback(&ren, evidence, T0),
+        kira_state.record_trait_feedback(&ren, evidence, T0),
         Err(LearningError::ScopeMismatch)
     );
     assert_eq!(
-        aone_state.rollback_learning(&ren, 0, T0),
+        kira_state.rollback_learning(&ren, 0, T0),
         Err(LearningError::ScopeMismatch)
     );
     assert_eq!(
-        aone_state.serialize_learning(&ren),
+        kira_state.serialize_learning(&ren),
         Err(LearningError::ScopeMismatch)
     );
     assert_eq!(
-        aone_state.learning(&ren).map(|_| ()),
+        kira_state.learning(&ren).map(|_| ()),
         Err(LearningError::ScopeMismatch)
     );
 
     // Interleaved feedback: each character learns only from its own evidence.
-    feed(&mut aone_state, &kira, FeedbackCategory::LikedSupport, T0);
+    feed(&mut kira_state, &kira, FeedbackCategory::LikedSupport, T0);
     feed(
         &mut ren_state,
         &ren,
@@ -388,15 +388,15 @@ fn learning_is_scoped_to_one_character() {
         T0,
     );
     feed(
-        &mut aone_state,
+        &mut kira_state,
         &kira,
         FeedbackCategory::LikedSupport,
         T0 + 1.0,
     );
-    assert_eq!(aone_state.learning(&kira).unwrap().version(), 2);
+    assert_eq!(kira_state.learning(&kira).unwrap().version(), 2);
     assert_eq!(ren_state.learning(&ren).unwrap().version(), 1);
     assert_ne!(
-        aone_state.learning(&kira).unwrap().traits(),
+        kira_state.learning(&kira).unwrap().traits(),
         ren_state.learning(&ren).unwrap().traits()
     );
     assert!(ren_state
@@ -407,33 +407,33 @@ fn learning_is_scoped_to_one_character() {
     assert_ne!(ren_state.learning(&ren).unwrap(), &ren_pristine);
 
     // A profile exported by one character can never be installed into another.
-    let aone_json = aone_state.serialize_learning(&kira).unwrap();
+    let kira_json = kira_state.serialize_learning(&kira).unwrap();
     let before = ren_state.learning(&ren).unwrap().clone();
     assert_eq!(
-        ren_state.restore_learning(&ren, &aone_json, T0 + 10.0),
+        ren_state.restore_learning(&ren, &kira_json, T0 + 10.0),
         Err(LearningError::ScopeMismatch)
     );
     assert_eq!(
-        ren_state.restore_learning(&kira, &aone_json, T0 + 10.0),
+        ren_state.restore_learning(&kira, &kira_json, T0 + 10.0),
         Err(LearningError::ScopeMismatch)
     );
     assert_eq!(ren_state.learning(&ren).unwrap(), &before);
 
     // Learning never rewrites identity.
-    assert_eq!(aone_state.profile(), &identity);
+    assert_eq!(kira_state.profile(), &identity);
 }
 
 #[test]
 fn rollback_restores_a_prior_version_for_that_character_only() {
     let kira = id("kira");
     let ren = id("ren");
-    let mut aone_state = fast_state("kira", &[]);
+    let mut kira_state = fast_state("kira", &[]);
     let mut ren_state = fast_state("ren", &[]);
 
-    let mut seen = vec![(0_u64, traits(&aone_state, &kira))];
+    let mut seen = vec![(0_u64, traits(&kira_state, &kira))];
     for step in 0..3 {
         let outcome = feed(
-            &mut aone_state,
+            &mut kira_state,
             &kira,
             FeedbackCategory::LikedSupport,
             T0 + f64::from(step),
@@ -441,16 +441,16 @@ fn rollback_restores_a_prior_version_for_that_character_only() {
         let LearningOutcome::Adjusted { version, .. } = outcome else {
             panic!("must adjust")
         };
-        seen.push((version, traits(&aone_state, &kira)));
+        seen.push((version, traits(&kira_state, &kira)));
     }
     feed(&mut ren_state, &ren, FeedbackCategory::LikedCuriosity, T0);
     let ren_before = ren_state.learning(&ren).unwrap().clone();
-    let pre_rollback = traits(&aone_state, &kira);
+    let pre_rollback = traits(&kira_state, &kira);
 
-    let restored = aone_state.rollback_learning(&kira, 1, T0 + 10.0).unwrap();
+    let restored = kira_state.rollback_learning(&kira, 1, T0 + 10.0).unwrap();
     assert_eq!(restored, 4, "rollback creates a new, higher version");
-    assert_eq!(traits(&aone_state, &kira), seen[1].1);
-    let learning = aone_state.learning(&kira).unwrap();
+    assert_eq!(traits(&kira_state, &kira), seen[1].1);
+    let learning = kira_state.learning(&kira).unwrap();
     assert_eq!(
         learning.revision().cause,
         ChangeCause::Rollback {
@@ -471,19 +471,19 @@ fn rollback_restores_a_prior_version_for_that_character_only() {
     );
 
     // The pre-rollback profile is kept, so the rollback itself can be undone.
-    aone_state.rollback_learning(&kira, 3, T0 + 11.0).unwrap();
-    assert_eq!(traits(&aone_state, &kira), pre_rollback);
+    kira_state.rollback_learning(&kira, 3, T0 + 11.0).unwrap();
+    assert_eq!(traits(&kira_state, &kira), pre_rollback);
 
     // Unknown, current and never-created versions are refused without changes.
-    let current = aone_state.learning(&kira).unwrap().clone();
+    let current = kira_state.learning(&kira).unwrap().clone();
     let live = current.version();
     for version in [live, live + 5, 99] {
         assert_eq!(
-            aone_state.rollback_learning(&kira, version, T0 + 12.0),
+            kira_state.rollback_learning(&kira, version, T0 + 12.0),
             Err(LearningError::UnknownVersion(version))
         );
     }
-    assert_eq!(aone_state.learning(&kira).unwrap(), &current);
+    assert_eq!(kira_state.learning(&kira).unwrap(), &current);
 }
 
 #[test]
@@ -873,7 +873,7 @@ fn feedback_event_confidence_scales_effects_and_learning_threshold() {
 fn feedback_events_reject_invalid_confidence_and_cross_character_scope() {
     let kira = id("kira");
     let ren = id("ren");
-    let mut aone_state = state("kira");
+    let mut kira_state = state("kira");
     let mut ren_state = state("ren");
     let event = EmotionEvent {
         event_id: "scoped-feedback".to_owned(),
@@ -887,9 +887,9 @@ fn feedback_events_reject_invalid_confidence_and_cross_character_scope() {
         },
     };
 
-    assert!(aone_state.apply_event(&ren, event.clone()).is_err());
-    assert_eq!(aone_state.learning(&kira).unwrap().version(), 0);
-    assert!(aone_state
+    assert!(kira_state.apply_event(&ren, event.clone()).is_err());
+    assert_eq!(kira_state.learning(&kira).unwrap().version(), 0);
+    assert!(kira_state
         .learning(&kira)
         .unwrap()
         .evidence(FeedbackCategory::LikedTeasing)
@@ -901,11 +901,11 @@ fn feedback_events_reject_invalid_confidence_and_cross_character_scope() {
         category: FeedbackCategory::LikedTeasing,
         evidence_confidence: f64::NAN,
     };
-    assert!(aone_state.apply_event(&kira, invalid).is_err());
-    assert_eq!(aone_state.learning(&kira).unwrap().version(), 0);
+    assert!(kira_state.apply_event(&kira, invalid).is_err());
+    assert_eq!(kira_state.learning(&kira).unwrap().version(), 0);
 
     assert_eq!(
-        aone_state.apply_event(&kira, event.clone()).unwrap(),
+        kira_state.apply_event(&kira, event.clone()).unwrap(),
         EventApplyOutcome::Applied
     );
     let ren_event = EmotionEvent {
@@ -917,7 +917,7 @@ fn feedback_events_reject_invalid_confidence_and_cross_character_scope() {
         EventApplyOutcome::Applied
     );
     assert_eq!(
-        aone_state
+        kira_state
             .learning(&kira)
             .unwrap()
             .evidence(FeedbackCategory::LikedTeasing)

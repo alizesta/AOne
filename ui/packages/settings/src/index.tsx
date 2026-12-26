@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { GlassButton, GlassField, GlassPanel, GlassSelect, GlassSlider, GlassSwitch, GlassTabs } from "@aone/glass";
-import { useI18n, type FontScale } from "@aone/i18n";
+import { GlassButton, GlassField, GlassPanel, GlassSelect, GlassSlider, GlassSwitch, GlassTabs } from "@kira/glass";
+import { useI18n, type FontScale } from "@kira/i18n";
 import type { CSSProperties } from "react";
 import { DomainSettingsPanel } from "./domain-panels";
 import { shouldApplySettingsSnapshot } from "./settings-generation.js";
@@ -8,10 +8,9 @@ import type { SettingsDomainClient } from "./domain-client";
 export { ensureGeminiLiveSession, isGeminiLiveReady } from "./gemini-live-session.js";
 import "./settings.css";
 
-import { ShortcutsPanel } from "./ShortcutsPanel";
 export type SettingGroup =
-  | "appearance" | "assistant" | "connections"
-  | "eye" | "preferences" | "skills" | "voice";
+  | "appearance" | "assistant" | "characters" | "connections"
+  | "eye" | "news" | "preferences" | "skills" | "voice";
 
 export interface SettingSpec {
   key: string;
@@ -59,11 +58,12 @@ export interface SettingsClient {
 const GROUPS: Array<{ id: SettingGroup | "help"; en: string; fa: string }> = [
   { id: "appearance", en: "Appearance", fa: "ظاهر" },
   { id: "assistant", en: "Assistant / AI", fa: "دستیار و هوش مصنوعی" },
+  { id: "characters", en: "Characters", fa: "شخصیت‌ها" },
   { id: "connections", en: "Keys", fa: "کلیدها" },
   { id: "eye", en: "Eye / Vision", fa: "چشم و بینایی" },
+  { id: "news", en: "News", fa: "خبرها" },
   { id: "preferences", en: "Preferences", fa: "ترجیحات" },
   { id: "skills", en: "Skills", fa: "مهارت‌ها" },
-  { id: "shortcuts" as SettingGroup, en: "Shortcuts", fa: "کلیدهای میانبر" },
   { id: "help", en: "Help / About", fa: "راهنما و درباره" }
 ];
 
@@ -79,12 +79,15 @@ const FIELD_LABELS: Record<string, [string, string]> = {
   ui_reduce_motion: ["کاهش حرکت", "Reduce motion"],
   ui_font_scale: ["اندازه متن", "Text scale"],
   desktop_pointer_tolerance_px: ["آستانه تشخیص دخالت کاربر (پیکسل)", "Pointer takeover threshold (px)"],
+  active_character_id: ["شخصیت فعال", "Active character"],
   google_api_key: ["کلید API گوگل / Gemini", "Google / Gemini API key"],
   temperature: ["خلاقیت پاسخ", "Response temperature"],
   assistant_name: ["نام دستیار", "Assistant name"],
   model: ["مدل پیش‌فرض", "Default model"],
   web_search: ["جست‌وجوی وب", "Web search"],
   image_search: ["جست‌وجوی تصویر", "Image search"],
+  news_feed_enabled: ["فعال‌سازی خبرها", "Enable news feed"],
+  news_feed_interval_hours: ["فاصله به‌روزرسانی (ساعت)", "Refresh interval (hours)"],
   desktop_vision_enabled: ["فعال‌سازی بینایی دسکتاپ", "Enable desktop vision"],
   eye_mode_profile: ["پروفایل Eye Mode", "Eye Mode profile"],
   start_with_windows: ["اجرا با ویندوز", "Start with Windows"],
@@ -182,21 +185,21 @@ function CharacterVoiceEditor({
   const parsedVolume = Number(volume);
   const valid = Number.isInteger(parsedRate) && parsedRate >= -30 && parsedRate <= 30
     && Number.isFinite(parsedVolume) && parsedVolume >= 0 && parsedVolume <= 1;
-  return <div className="aone-setting-row aone-setting-row--stacked">
+  return <div className="kira-setting-row kira-setting-row--stacked">
     <strong>{fa ? "پروفایل صدای شخصیت" : "Character voice profile"}</strong>
-    <div className="aone-domain-two-col">
-      <label className="aone-setting-row__label">
+    <div className="kira-domain-two-col">
+      <label className="kira-setting-row__label">
         <span>{fa ? "سرعت گفتار" : "Speech rate"} ({rate})</span>
         <GlassField type="number" min={-30} max={30} step={1} value={rate} disabled={disabled} dir="ltr"
           onChange={event => setRate(event.target.value)} />
       </label>
-      <label className="aone-setting-row__label">
+      <label className="kira-setting-row__label">
         <span>{fa ? "بلندی صدا" : "Voice volume"} ({volume})</span>
         <GlassField type="number" min={0} max={1} step={0.05} value={volume} disabled={disabled} dir="ltr"
           onChange={event => setVolume(event.target.value)} />
       </label>
     </div>
-    <div className="aone-setting-row__actions">
+    <div className="kira-setting-row__actions">
       <small>{fa ? "محدوده مجاز: سرعت ‎−۳۰ تا ۳۰، بلندی ۰ تا ۱" : "Allowed range: rate −30 to 30, volume 0 to 1"}</small>
       <GlassButton disabled={disabled || !valid} onClick={() => void onSave({
         voice_rate: parsedRate, voice_volume: parsedVolume
@@ -228,21 +231,21 @@ function CharacterResourcesEditor({
   }, [value]);
   const parseItems = (source: string) => [...new Set(source.split(/[\n,;]+/).map(item => item.trim()).filter(Boolean))]
     .slice(0, 30).map(item => item.slice(0, 120));
-  return <div className="aone-setting-row aone-setting-row--stacked">
+  return <div className="kira-setting-row kira-setting-row--stacked">
     <strong>{fa ? "منابع اختصاصی شخصیت" : "Character-specific resources"}</strong>
-    <label className="aone-setting-row__label">
+    <label className="kira-setting-row__label">
       <span>{fa ? "مهارت‌ها (هر مورد در یک خط)" : "Skills (one item per line)"}</span>
       <textarea rows={3} value={skills} disabled={disabled} dir="ltr" onChange={event => setSkills(event.target.value)} />
     </label>
-    <label className="aone-setting-row__label">
+    <label className="kira-setting-row__label">
       <span>MCP</span>
       <textarea rows={3} value={mcp} disabled={disabled} dir="ltr" onChange={event => setMcp(event.target.value)} />
     </label>
-    <label className="aone-setting-row__label">
+    <label className="kira-setting-row__label">
       <span>{fa ? "اتصال‌ها" : "Connectors"}</span>
       <textarea rows={3} value={connectors} disabled={disabled} dir="ltr" onChange={event => setConnectors(event.target.value)} />
     </label>
-    <div className="aone-setting-row__actions">
+    <div className="kira-setting-row__actions">
       <small>{fa ? "حداکثر ۳۰ مورد برای هر دسته، هر مورد حداکثر ۱۲۰ نویسه" : "Up to 30 entries per group; 120 characters per entry"}</small>
       <GlassButton disabled={disabled} onClick={() => void onSave({
         ...resources,
@@ -250,6 +253,61 @@ function CharacterResourcesEditor({
         mcp: parseItems(mcp),
         connectors: parseItems(connectors)
       })}>{fa ? "ذخیره منابع" : "Save resources"}</GlassButton>
+    </div>
+  </div>;
+}
+
+function NewsRegionEditor({
+  value, fa, disabled, onSave
+}: {
+  value: unknown;
+  fa: boolean;
+  disabled: boolean;
+  onSave: (value: unknown) => Promise<void>;
+}) {
+  const initial = value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown> : {};
+  const [city, setCity] = useState(String(initial.city ?? ""));
+  const [country, setCountry] = useState(String(initial.country ?? ""));
+  const [confirmed, setConfirmed] = useState(initial.confirmed === true);
+  useEffect(() => {
+    const current = value && typeof value === "object" && !Array.isArray(value)
+      ? value as Record<string, unknown> : {};
+    setCity(String(current.city ?? ""));
+    setCountry(String(current.country ?? ""));
+    setConfirmed(current.confirmed === true);
+  }, [value]);
+  const save = () => void onSave({
+    city: city.trim(),
+    country: country.trim(),
+    confirmed,
+    source: confirmed ? "user_confirmed" : "",
+    confirmed_at: confirmed ? new Date().toISOString() : ""
+  });
+  return <div className="kira-setting-row kira-setting-row--stacked">
+    <strong>{fa ? "منطقه سلامت محلی میکا" : "Mika local health region"}</strong>
+    <div className="kira-domain-two-col">
+      <label className="kira-setting-row__label">
+        <span>{fa ? "شهر" : "City"}</span>
+        <GlassField value={city} disabled={disabled} dir="auto" onChange={event => {
+          setCity(event.target.value); setConfirmed(false);
+        }} />
+      </label>
+      <label className="kira-setting-row__label">
+        <span>{fa ? "کشور" : "Country"}</span>
+        <GlassField value={country} disabled={disabled} dir="auto" onChange={event => {
+          setCountry(event.target.value); setConfirmed(false);
+        }} />
+      </label>
+    </div>
+    <GlassSwitch checked={confirmed} disabled={disabled || !city.trim() || !country.trim()}
+      label={fa ? "این منطقه را برای هشدارهای محلی تأیید می‌کنم" : "I confirm this region for local alerts"}
+      onChange={setConfirmed} />
+    <div className="kira-setting-row__actions">
+      <small>{fa ? "تا زمانی که منطقه را تأیید نکنی، هشدار محلی فعال نمی‌شود." : "Local alerts stay off until you explicitly confirm this region."}</small>
+      <GlassButton disabled={disabled || !city.trim() || !country.trim()} onClick={save}>
+        {fa ? "ذخیره منطقه" : "Save region"}
+      </GlassButton>
     </div>
   </div>;
 }
@@ -279,9 +337,9 @@ function StringArrayEditor({
     [next[index], next[target]] = [next[target], next[index]];
     commit(next);
   };
-  return <div className="aone-setting-array">
+  return <div className="kira-setting-array">
     <strong>{label}</strong>
-    <div className="aone-setting-array__add">
+    <div className="kira-setting-array__add">
       <GlassField value={draft} disabled={disabled}
         aria-label={fa ? "مقدار جدید" : "New value"}
         placeholder={fa ? "مقدار جدید..." : "Add a value..."}
@@ -289,7 +347,7 @@ function StringArrayEditor({
         onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); add(); } }} />
       <GlassButton disabled={disabled || !draft.trim()} onClick={add}>{fa ? "افزودن" : "Add"}</GlassButton>
     </div>
-    {items.map((item, index) => <div className="aone-setting-array__item" key={item + "-" + index}>
+    {items.map((item, index) => <div className="kira-setting-array__item" key={item + "-" + index}>
       <span>{item}</span>
       <div>
         <GlassButton disabled={disabled || index === 0} onClick={() => move(index, -1)}>↑</GlassButton>
@@ -335,18 +393,18 @@ function StructuredValueEditor({
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
-  return <div className="aone-setting-structure">
+  return <div className="kira-setting-structure">
     <strong>{fieldLabel(spec, fa)}</strong>
     <textarea value={draft} disabled={disabled} rows={7} spellCheck={false} dir="ltr"
       aria-label={fieldLabel(spec, fa)}
       onChange={event => setDraft(event.target.value)} />
-    <div className="aone-setting-row__actions">
+    <div className="kira-setting-row__actions">
       <small>{applyLabel(spec.apply_mode, fa)}</small>
       <GlassButton disabled={disabled || draft === serialized} onClick={() => void save()}>
         {fa ? "ذخیره ساختار" : "Save structure"}
       </GlassButton>
     </div>
-    {error && <small className="aone-settings__error" role="alert">{error}</small>}
+    {error && <small className="kira-settings__error" role="alert">{error}</small>}
   </div>;
 }
 
@@ -364,8 +422,16 @@ function SettingEditor({
   const [secretDraft, setSecretDraft] = useState("");
   useEffect(() => setDraft(String(value ?? "")), [value]);
 
+  if (spec.key === "active_character_id") {
+    return <div className="kira-setting-row">
+      <strong>{fieldLabel(spec, fa)}</strong>
+      <code>{String(value ?? spec.default)}</code>
+      <small>{fa ? "این مقدار فقط از انتخابگر شخصیت تغییر می‌کند." : "This value is controlled by the character selector."}</small>
+    </div>;
+  }
+
   if (spec.key === "tavily_api_key") {
-    return <div className="aone-setting-row">
+    return <div className="kira-setting-row">
       <strong>{fieldLabel(spec, fa)}</strong>
       <small>{fa
         ? "در نسخه فعلی مصرف‌کننده Production برای این کلید وجود ندارد؛ تا زمان اتصال Tavily، این ورودی غیرفعال است."
@@ -374,8 +440,8 @@ function SettingEditor({
   }
 
   if (spec.sensitive) {
-    return <div className="aone-setting-row">
-      <div className="aone-setting-row__heading">
+    return <div className="kira-setting-row">
+      <div className="kira-setting-row__heading">
         <strong>{fieldLabel(spec, fa)}</strong>
         <span>{spec.key === "google_api_key"
           ? (fa
@@ -385,7 +451,7 @@ function SettingEditor({
             ? "مقدار فقط هنگام ذخیره ارسال می‌شود و در خروجی تنظیمات قرار نمی‌گیرد."
             : "The value is only sent when saved and is excluded from settings exports.")}</span>
       </div>
-      <div className="aone-setting-row__secret">
+      <div className="kira-setting-row__secret">
         <GlassField type="password" autoComplete="new-password" value={secretDraft}
           aria-label={fieldLabel(spec, fa)} placeholder={fa ? "کلید جدید (خالی = بدون تغییر)" : "New key (blank = unchanged)"}
           disabled={disabled} onChange={event => setSecretDraft(event.target.value)} />
@@ -408,7 +474,7 @@ function SettingEditor({
   }
 
   if (spec.type === "boolean") {
-    return <div className="aone-setting-row">
+    return <div className="kira-setting-row">
       <GlassSwitch checked={Boolean(value)} disabled={disabled}
         label={fieldLabel(spec, fa)} onChange={next => void onSave(next)} />
       <small>{applyLabel(spec.apply_mode, fa)}</small>
@@ -417,7 +483,7 @@ function SettingEditor({
 
   if (spec.choices.length) {
     const options = spec.choices.map(choice => ({ value: String(choice), label: String(choice) }));
-    return <div className="aone-setting-row">
+    return <div className="kira-setting-row">
       <GlassSelect value={String(value ?? "")} options={options} disabled={disabled}
         label={fieldLabel(spec, fa)} dir={settingInputDirection(spec.key)}
         onChange={next => void onSave(parseValue(spec, next))} />
@@ -426,12 +492,12 @@ function SettingEditor({
   }
 
   if ((spec.type === "integer" || spec.type === "number") && spec.min !== null && spec.max !== null) {
-    return <div className="aone-setting-row">
+    return <div className="kira-setting-row">
       <GlassSlider value={Number(draft || value || spec.default)} min={spec.min} max={spec.max}
         step={spec.type === "integer" ? 1 : 0.01} disabled={disabled}
         label={fieldLabel(spec, fa) + ": " + (draft || String(value ?? spec.default))}
         onChange={next => setDraft(String(next))} />
-      <div className="aone-setting-row__actions">
+      <div className="kira-setting-row__actions">
         <small>{applyLabel(spec.apply_mode, fa)}</small>
         <GlassButton disabled={disabled || Number(draft) === Number(value)} onClick={() => void onSave(parseValue(spec, draft))}>
           {fa ? "اعمال" : "Apply"}
@@ -441,8 +507,8 @@ function SettingEditor({
   }
 
   if (spec.type === "integer" || spec.type === "number") {
-    return <div className="aone-setting-row">
-      <label className="aone-setting-row__label">
+    return <div className="kira-setting-row">
+      <label className="kira-setting-row__label">
         <strong>{fieldLabel(spec, fa)}</strong>
         <GlassField type="number" step={spec.type === "integer" ? 1 : "any"}
           min={spec.min ?? undefined} max={spec.max ?? undefined}
@@ -459,8 +525,8 @@ function SettingEditor({
   }
 
   if (spec.type === "string") {
-    return <div className="aone-setting-row">
-      <label className="aone-setting-row__label">
+    return <div className="kira-setting-row">
+      <label className="kira-setting-row__label">
         <strong>{fieldLabel(spec, fa)}</strong>
         <GlassField value={draft} disabled={disabled} aria-label={fieldLabel(spec, fa)}
           onChange={event => setDraft(event.target.value)}
@@ -479,8 +545,12 @@ function SettingEditor({
     return <CharacterResourcesEditor value={value} fa={fa} disabled={disabled} onSave={onSave} />;
   }
 
+  if (spec.key === "news_health_region") {
+    return <NewsRegionEditor value={value} fa={fa} disabled={disabled} onSave={onSave} />;
+  }
+
   if (spec.type === "array" && Array.isArray(value) && value.every(item => typeof item === "string")) {
-    return <div className="aone-setting-row aone-setting-row--stacked">
+    return <div className="kira-setting-row kira-setting-row--stacked">
       <StringArrayEditor value={value as string[]} label={fieldLabel(spec, fa)} fa={fa}
         disabled={disabled} onSave={onSave} />
       <small>{applyLabel(spec.apply_mode, fa)}</small>
@@ -488,15 +558,15 @@ function SettingEditor({
   }
 
   if (spec.type === "array" || spec.type === "object" || spec.type === "any") {
-    return <div className="aone-setting-row aone-setting-row--stacked">
+    return <div className="kira-setting-row kira-setting-row--stacked">
       <StructuredValueEditor value={value ?? spec.default} spec={spec} fa={fa}
         disabled={disabled} onSave={onSave} />
     </div>;
   }
 
-  return <div className="aone-setting-row">
+  return <div className="kira-setting-row">
     <strong>{fieldLabel(spec, fa)}</strong>
-    <pre className="aone-setting-row__readonly">{JSON.stringify(value ?? spec.default, null, 2)}</pre>
+    <pre className="kira-setting-row__readonly">{JSON.stringify(value ?? spec.default, null, 2)}</pre>
   </div>;
 }
 
@@ -513,7 +583,8 @@ export function SettingsWorkspace({
 }: SettingsWorkspaceProps) {
   const { locale, direction, setLocale, setHighContrast, setReduceTransparency, setReduceMotion, setFontScale } = useI18n();
   const fa = locale === "fa";
-  const selectedCharacterId = characterId || "kira";
+  const [selectedCharacterId, setSelectedCharacterId] = useState(characterId);
+  useEffect(() => setSelectedCharacterId(characterId), [characterId]);
   const [catalog, setCatalog] = useState<SettingSpec[]>([]);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [group, setGroup] = useState<SettingGroup | "help">(initialGroup);
@@ -573,8 +644,8 @@ export function SettingsWorkspace({
         setLoadError(error instanceof Error ? error.message : String(error));
       });
     };
-    window.addEventListener("aone-settings-changed", receiveSettingsChange);
-    return () => window.removeEventListener("aone-settings-changed", receiveSettingsChange);
+    window.addEventListener("kira-settings-changed", receiveSettingsChange);
+    return () => window.removeEventListener("kira-settings-changed", receiveSettingsChange);
   }, [catalog, group, selectedCharacterId, loadValues]);
 
   useEffect(() => { void loadCatalog(); }, [loadCatalog]);
@@ -690,7 +761,7 @@ export function SettingsWorkspace({
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = objectUrl;
-      anchor.download = "aone-settings.json";
+      anchor.download = "kira-settings.json";
       anchor.click();
       URL.revokeObjectURL(objectUrl);
       setStatus(fa ? "خروجی تنظیمات آماده شد؛ اطلاعات محرمانه حذف شده‌اند." : "Settings exported without credentials.");
@@ -733,15 +804,15 @@ export function SettingsWorkspace({
   };
 
   const tabs = availableGroups.map(item => ({ id: item.id, label: fa ? item.fa : item.en }));
-  const style = { "--aone-settings-direction": direction } as CSSProperties;
+  const style = { "--kira-settings-direction": direction } as CSSProperties;
 
-  return <section className="aone-settings" dir={direction} style={style}>
-    <header className="aone-settings__header" hidden={group === "connections"}>
+  return <section className="kira-settings" dir={direction} style={style}>
+    <header className="kira-settings__header" hidden={group === "connections"}>
       <div>
-        <span className="aone-settings__eyebrow">AONE · SETTINGS</span>
-        <h1>{fa ? "تنظیمات ای‌وان" : "AOne settings"}</h1>
+        <span className="kira-settings__eyebrow">KIRA · SETTINGS</span>
+        <h1>{fa ? "تنظیمات کیرا" : "Kira settings"}</h1>
       </div>
-      <div className="aone-settings__toolbar" hidden={group === "connections"}>
+      <div className="kira-settings__toolbar" hidden={group === "connections"}>
         <GlassField value={query} aria-label={fa ? "جست‌وجوی تنظیمات" : "Search settings"} dir="auto"
           placeholder={fa ? "جست‌وجو..." : "Search settings..."}
           onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value)} />
@@ -755,31 +826,28 @@ export function SettingsWorkspace({
       onChange={next => setGroup(next as SettingGroup | "help")}
       items={tabs} />
 
-    {(group as string) === "shortcuts" ? <GlassPanel className="aone-settings__panel">
-      <h2>{fa ? "کلیدهای میانبر" : "Keyboard shortcuts"}</h2>
-      <ShortcutsPanel fa={fa} />
-    </GlassPanel> : group === "help" ? <>
-      <GlassPanel className="aone-settings__panel">
+    {group === "help" ? <>
+      <GlassPanel className="kira-settings__panel">
         <h2>{fa ? "راهنما و درباره" : "Help & About"}</h2>
         <p>{fa ? "تنظیمات هر صفحه به‌صورت بخش‌بندی‌شده ذخیره می‌شوند. کلیدهای API در خروجی قرار نمی‌گیرند." : "Settings are organized by section. API credentials are never included in settings exports."}</p>
       </GlassPanel>
       {domainClient && <DomainSettingsPanel group="help" client={domainClient}
         characterId={selectedCharacterId} values={values} fa={fa} />}
     </> : group === "connections" ? (domainClient && <DomainSettingsPanel group={group} client={domainClient}
-      characterId={selectedCharacterId} values={values} fa={fa} />) : <GlassPanel className="aone-settings__panel">
-      <div className="aone-settings__section-heading">
+      characterId={selectedCharacterId} values={values} fa={fa} />) : <GlassPanel className="kira-settings__panel">
+      <div className="kira-settings__section-heading">
         <h2>{groupLabel(group, fa)}</h2>
         <GlassButton disabled={busy || !catalog.some(spec => spec.group === group)} onClick={() => void resetGroup()}>
           {fa ? "بازنشانی بخش" : "Reset section"}
         </GlassButton>
       </div>
-      {loadError && <p className="aone-settings__error" role="alert">{loadError}</p>}
-      {busy && <p className="aone-settings__status" role="status">{fa ? "در حال پردازش..." : "Working..."}</p>}
+      {loadError && <p className="kira-settings__error" role="alert">{loadError}</p>}
+      {busy && <p className="kira-settings__status" role="status">{fa ? "در حال پردازش..." : "Working..."}</p>}
       {!busy && visibleSpecs.length === 0 && <p>{fa ? "تنظیمی برای این جست‌وجو پیدا نشد." : "No settings match this search."}</p>}
       {domainClient && <DomainSettingsPanel group={group} client={domainClient}
         characterId={selectedCharacterId} values={values} fa={fa}
- />}
-      <div className="aone-settings__list">
+        onCharacterChange={setSelectedCharacterId} />}
+      <div className="kira-settings__list">
         {visibleSpecs.map(spec => <SettingEditor key={spec.key} spec={spec}
           value={spec.sensitive ? "" : values[spec.key] ?? spec.default}
           fa={fa} disabled={busy}
@@ -787,7 +855,7 @@ export function SettingsWorkspace({
           onSaveSecret={value => saveSecret(spec.key, value)} />)}
       </div>
     </GlassPanel>}
-    {status && <p className="aone-settings__status" role="status">{status}</p>}
+    {status && <p className="kira-settings__status" role="status">{status}</p>}
   </section>;
 }
 
@@ -801,12 +869,20 @@ export function AssistantSettingsPage(props: SettingsPageProps) {
   return <SettingsWorkspace {...props} initialGroup="assistant" visibleGroups={["assistant"]} />;
 }
 
+export function CharactersSettingsPage(props: SettingsPageProps) {
+  return <SettingsWorkspace {...props} initialGroup="characters" visibleGroups={["characters"]} />;
+}
+
 export function ConnectionsSettingsPage(props: SettingsPageProps) {
   return <SettingsWorkspace {...props} initialGroup="connections" visibleGroups={["connections"]} />;
 }
 
 export function EyeVisionSettingsPage(props: SettingsPageProps) {
   return <SettingsWorkspace {...props} initialGroup="eye" visibleGroups={["eye"]} />;
+}
+
+export function NewsSettingsPage(props: SettingsPageProps) {
+  return <SettingsWorkspace {...props} initialGroup="news" visibleGroups={["news"]} />;
 }
 
 export function PreferencesSettingsPage(props: SettingsPageProps) {

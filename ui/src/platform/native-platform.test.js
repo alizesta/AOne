@@ -17,9 +17,9 @@ test("page-number shortcuts are blocked while typing in editable controls", () =
 test("native folder picker returns only a selected directory path", async () => {
   const previous = globalThis.window;
   let options;
-  globalThis.window = { __TAURI__: { dialog: { open: async value => { options = value; return "C:\\\\Projects\\\\AOne"; } } } };
+  globalThis.window = { __TAURI__: { dialog: { open: async value => { options = value; return "C:\\\\Projects\\\\Kira"; } } } };
   try {
-    assert.equal(await chooseNativeDirectory(), "C:\\\\Projects\\\\AOne");
+    assert.equal(await chooseNativeDirectory(), "C:\\\\Projects\\\\Kira");
     assert.deepEqual(options, { directory: true, multiple: false });
   } finally {
     if (previous === undefined) delete globalThis.window;
@@ -55,7 +55,7 @@ test("native owner confirmation awaits the Tauri dialog and preserves boolean de
     assert.equal(await requestNativeConfirmation("Run code?"), false);
     assert.deepEqual(calls, [[
       "Run code?",
-      { title: "AOne", kind: "info" },
+      { title: "Kira", kind: "info" },
     ]]);
   } finally {
     if (previous === undefined) delete globalThis.window;
@@ -77,10 +77,10 @@ test("ordinary desktop action approval uses an informational dialog", async () =
     },
   };
   try {
-    assert.equal(await requestNativeConfirmation("Allow AOne to open Steam?"), true);
+    assert.equal(await requestNativeConfirmation("Allow Kira to open Steam?"), true);
     assert.deepEqual(calls, [[
-      "Allow AOne to open Steam?",
-      { title: "AOne", kind: "info" },
+      "Allow Kira to open Steam?",
+      { title: "Kira", kind: "info" },
     ]]);
   } finally {
     if (previous === undefined) delete globalThis.window;
@@ -102,10 +102,10 @@ test("standing desktop access remains a warning and requires its own affirmative
     },
   };
   try {
-    assert.equal(await requestNativeConfirmation("Standing access: allow AOne to use your mouse and keyboard for ALL desktop actions?\n\nدسترسی دائمی: اجازه می‌دهی؟"), false);
+    assert.equal(await requestNativeConfirmation("Standing access: allow Kira to use your mouse and keyboard for ALL desktop actions?\n\nدسترسی دائمی: اجازه می‌دهی؟"), false);
     assert.deepEqual(calls, [[
-      "Standing access: allow AOne to use your mouse and keyboard for ALL desktop actions?\n\nدسترسی دائمی: اجازه می‌دهی؟",
-      { title: "AOne", kind: "warning" },
+      "Standing access: allow Kira to use your mouse and keyboard for ALL desktop actions?\n\nدسترسی دائمی: اجازه می‌دهی؟",
+      { title: "Kira", kind: "warning" },
     ]]);
   } finally {
     if (previous === undefined) delete globalThis.window;

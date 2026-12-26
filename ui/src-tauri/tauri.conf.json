@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "AOne",
+  "productName": "Kira",
   "version": "0.1.0",
   "identifier": "com.kira.desktop",
   "build": {
@@ -14,11 +14,11 @@
     "windows": [
       {
         "label": "main",
-        "title": "AOne",
+        "title": "Kira",
         "width": 1440,
         "height": 900,
-        "minWidth": 960,
-        "minHeight": 600,
+        "minWidth": 360,
+        "minHeight": 320,
         "decorations": false,
         "resizable": true,
         "maximizable": true,
@@ -26,7 +26,7 @@
       },
       {
         "label": "companion",
-        "title": "AOne Companion",
+        "title": "Kira Companion",
         "url": "index.html?window=companion",
         "width": 300,
         "height": 420,
@@ -54,11 +54,11 @@
   "bundle": {
     "active": true,
     "icon": [
-      "../../assets/aone_icon.png",
-      "../../assets/aone_icon.ico"
+      "../../assets/kira_icon.png",
+      "../../assets/kira_icon.ico"
     ],
     "resources": {
-      "../../rust/target/release/aone_voice_asr_host.exe": "aone_voice_asr_host.exe"
+      "../../rust/target/release/kira_voice_asr_host.exe": "kira_voice_asr_host.exe"
     },
     "targets": [
       "nsis"

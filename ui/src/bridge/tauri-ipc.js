@@ -1,4 +1,4 @@
-const EVENT_NAME = "aone-ipc-event";
+const EVENT_NAME = "kira-ipc-event";
 let fallbackRequestSequence = 0;
 
 function tauriApi() {
@@ -78,7 +78,7 @@ function parseResponse(raw, requestId) {
 export async function call(command, payload = {}, characterId) {
   const invoke = tauriApi()?.core?.invoke;
   if (typeof invoke !== "function") {
-    throw new BridgeCallError({ code: "bridge_unavailable", message: "AOne Core is not connected.", recoverable: true });
+    throw new BridgeCallError({ code: "bridge_unavailable", message: "Kira Core is not connected.", recoverable: true });
   }
   const requestId = newRequestId();
   const scope = characterId ?? (payload && typeof payload === "object" ? payload.character_id : undefined);
@@ -91,9 +91,9 @@ export async function call(command, payload = {}, characterId) {
   };
   let raw;
   try {
-    raw = await invoke("aone_host_dispatch", { rawJson: JSON.stringify(request) });
+    raw = await invoke("kira_host_dispatch", { rawJson: JSON.stringify(request) });
   } catch {
-    throw new BridgeCallError({ code: "bridge_unavailable", message: "AOne Core could not be reached.", recoverable: true });
+    throw new BridgeCallError({ code: "bridge_unavailable", message: "Kira Core could not be reached.", recoverable: true });
   }
   const response = parseResponse(raw, requestId);
   return Object.prototype.hasOwnProperty.call(response.payload, "result")
@@ -143,7 +143,7 @@ export function normalizeEvent(rawValue) {
 export async function subscribeEvents(handler) {
   const listen = tauriApi()?.event?.listen;
   if (typeof listen !== "function") {
-    throw new BridgeCallError({ code: "bridge_unavailable", message: "AOne event transport is unavailable.", recoverable: true });
+    throw new BridgeCallError({ code: "bridge_unavailable", message: "Kira event transport is unavailable.", recoverable: true });
   }
   return listen(EVENT_NAME, event => handler(normalizeEvent(event?.payload)));
 }

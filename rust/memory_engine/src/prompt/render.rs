@@ -43,7 +43,15 @@ pub(super) fn select_facts(
         .collect();
     let remaining: Vec<_> = current
         .into_iter()
-        .filter(|fact| !pinned_ids.contains(fact.id.as_str()))
+        .filter(|fact| {
+            !pinned_ids.contains(fact.id.as_str())
+                && fact.status != "retracted"
+                && !matches!(
+                    fact.predicate.as_str(),
+                    "event" | "promise" | "joke" | "moment"
+                )
+                && fact.category != "event"
+        })
         .collect();
     let mut ranked = rank_facts(remaining, query);
     pinned.extend(ranked.drain(..).take(limit.saturating_sub(pinned.len())));

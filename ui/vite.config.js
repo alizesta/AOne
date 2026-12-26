@@ -11,14 +11,14 @@ export default defineConfig({
   resolve: {
     dedupe: ["react", "react-dom", "glisse"],
     alias: {
-      "@aone/settings/bridge-client": path.join(uiRoot, "packages/settings/src/bridge-client.ts"),
-      "@aone/settings/domain-client": path.join(uiRoot, "packages/settings/src/domain-client.ts"),
-      "@aone/settings": path.join(uiRoot, "packages/settings/src/index.tsx"),
-      "@aone/glass/styles.css": path.join(uiRoot, "packages/glass/src/glass.css"),
-      "@aone/glass": path.join(uiRoot, "packages/glass/src/index.tsx"),
-      "@aone/i18n": path.join(uiRoot, "packages/i18n/src/index.tsx"),
-      "@aone/tokens/styles.css": path.join(uiRoot, "packages/tokens/src/tokens.css"),
-      "@aone/tokens": path.join(uiRoot, "packages/tokens/src/index.ts")
+      "@kira/settings/bridge-client": path.join(uiRoot, "packages/settings/src/bridge-client.ts"),
+      "@kira/settings/domain-client": path.join(uiRoot, "packages/settings/src/domain-client.ts"),
+      "@kira/settings": path.join(uiRoot, "packages/settings/src/index.tsx"),
+      "@kira/glass/styles.css": path.join(uiRoot, "packages/glass/src/glass.css"),
+      "@kira/glass": path.join(uiRoot, "packages/glass/src/index.tsx"),
+      "@kira/i18n": path.join(uiRoot, "packages/i18n/src/index.tsx"),
+      "@kira/tokens/styles.css": path.join(uiRoot, "packages/tokens/src/tokens.css"),
+      "@kira/tokens": path.join(uiRoot, "packages/tokens/src/index.ts")
     }
   },
   server: {
@@ -32,7 +32,7 @@ export default defineConfig({
   },
   preview: { host: "127.0.0.1", strictPort: true, port: 4173 },
   build: {
-    target: "chrome123",
+    target: "chrome120",
     sourcemap: false,
     // Keep framework and rendering-engine code independently cacheable.
     // Route-level lazy imports already split rarely used pages; these groups

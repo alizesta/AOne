@@ -1,4 +1,5 @@
 const AVAILABILITY_KEYS = {
+  piper: "piper",
   kitten: "kitten",
   gemini_cloud: "cloud_wav",
   cloud_wav: "cloud_wav"

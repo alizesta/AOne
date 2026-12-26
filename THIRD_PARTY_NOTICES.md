@@ -2,7 +2,7 @@
 
 ## Freefall (MIT)
 
-The computer-use wire format and loop (`rust/aone_providers/src/computer_use.rs`, `rust/aone_host/src/computer_agent.rs`) are adapted from https://github.com/walidboulanouar/freefall
+The computer-use wire format and loop (`rust/kira_providers/src/computer_use.rs`, `rust/kira_host/src/computer_agent.rs`) are adapted from https://github.com/walidboulanouar/freefall
 
 ```
 MIT License
@@ -27,8 +27,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
-
-## vigem-client
-
-Used for the virtual game controller. MIT License, Copyright (c) Casper (CasualX),
-https://github.com/CasualX/vigem-client. The ViGEmBus driver is installed separately by the owner.

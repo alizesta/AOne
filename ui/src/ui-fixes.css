@@ -1,25 +1,25 @@
 /* Targeted UI fixes loaded last. */
 
 /* 1. Titlebar: brand on the left, window controls (minimize/maximize/close) on the right. */
-.aone-titlebar {
+.kira-titlebar {
   direction: ltr;
 }
 
 /* 2. Conversation list: fixed height that scrolls vertically only, never sideways. */
-.aone-conversation-list {
+.kira-conversation-list {
   max-height: 260px;
   overflow-x: hidden;
   overflow-y: auto;
   flex: 0 0 auto;
 }
-.aone-conversation-row,
-.aone-conversation-select {
+.kira-conversation-row,
+.kira-conversation-select {
   min-width: 0;
   width: 100%;
 }
-.aone-conversation-copy,
-.aone-conversation-copy strong,
-.aone-conversation-copy small {
+.kira-conversation-copy,
+.kira-conversation-copy strong,
+.kira-conversation-copy small {
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -29,27 +29,28 @@
 
 /* 3. Selection: replace the solid blue box with a neon outline. */
 .nav button.selected,
-.aone-conversation-row.is-active {
+.kira-conversation-row.is-active,
+.kira-character-tabs button.is-active {
   background: transparent;
-  border-color: light-dark(#ca9a21,#c22e53);
-  box-shadow: 0 0 6px light-dark(rgba(202,154,33,.55),rgba(194,46,83,0.55)), inset 0 0 8px light-dark(rgba(202,154,33,.18),rgba(194,46,83,0.18));
+  border-color: #35d9f2;
+  box-shadow: 0 0 6px rgba(53, 217, 242, 0.55), inset 0 0 8px rgba(53, 217, 242, 0.18);
 }
 .nav button.selected {
-  color: light-dark(#383222,#e3dcde);
+  color: #e5f9ff;
 }
 
 /* 4. Smaller type in the chat workspace and sidebar. */
-.aone-chat-workspace,
+.kira-chat-workspace,
 .layout--chat .nav {
   font-size: 0.92em;
 }
-.aone-conversation-copy strong {
+.kira-conversation-copy strong {
   font-size: 0.56rem;
 }
-.aone-conversation-copy small {
+.kira-conversation-copy small {
   font-size: 0.46rem;
 }
-.aone-rail-heading h2 {
+.kira-rail-heading h2 {
   font-size: 0.82rem;
 }
 
@@ -57,34 +58,43 @@
 .orb {
   filter: none;
 }
-.aone-conversation-rail,
-.aone-profile-card,
-.aone-info-card {
+.kira-conversation-rail,
+.kira-profile-card,
+.kira-info-card {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  background: light-dark(rgba(249,246,240,.90),rgba(29,22,23,0.9));
+  background: rgba(17, 11, 36, 0.9);
 }
 
 /* 6. Long chats: skip layout and paint for offscreen messages. */
-.aone-message {
+.kira-message {
   content-visibility: auto;
   contain-intrinsic-size: auto 72px;
 }
 
-/* 7. Scroll ownership: keep one scroll container per visible column.
+/* 7. Mood string: a canvas (MoodString.jsx); its motion comes from the current emotion. */
+.kira-mood-string {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 72px;
+}
+
+/* 8. Scroll ownership: keep one scroll container per visible column.
    The sidebar and conversation rail wrap the conversation list; they must not
    become additional nested scroll containers. */
-.aone-app .nav.aone-side {
+.kira-app .nav.kira-side {
   min-height: 0;
   overflow: hidden;
 }
 
-.aone-app #aone-side-conversations .aone-conversation-rail {
+.kira-app #kira-side-conversations .kira-conversation-rail {
   min-height: 0;
   overflow: hidden;
 }
 
-.aone-app #aone-side-conversations .aone-conversation-list {
+.kira-app #kira-side-conversations .kira-conversation-list {
   flex: 1 1 auto;
   min-height: 0;
   max-height: 260px;
@@ -94,37 +104,47 @@
   scrollbar-width: thin;
 }
 
-.aone-app .aone-chat-side-rail {
+/* The right information rail owns its scroll; inner news cards do not. */
+.kira-app .kira-chat-side-rail {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
+.kira-app .kira-chat-side-rail .kira-news-card {
+  max-height: none;
+  overflow: visible;
+  overscroll-behavior: auto;
+  scrollbar-width: auto;
+}
 
-/* 8. Horizontal scrolling is not part of the UI: clip horizontal overflow at
+/* 9. Horizontal scrolling is not part of the UI: clip horizontal overflow at
    the viewport and at every independent vertical scroll surface. Keep vertical
    scrolling untouched where it is intentionally used. */
 html,
 body,
 #root,
-.aone-app,
-.aone-app .layout,
-.aone-app .layout > *,
-.aone-app .aone-chat-workspace,
-.aone-app .aone-chat-main,
-.aone-app .aone-chat-card,
-.aone-app .aone-message-viewport,
-.aone-app .aone-conversation-rail,
-.aone-app .aone-conversation-list,
-.aone-app .aone-chat-side-rail,
-.aone-app .aone-settings-wrap,
-.aone-app .aone-voice-page,
-.aone-app .aone-voice-transcript,
-.aone-app .aone-memories-page,
-.aone-app .aone-dialog,
-.aone-app .aone-sheet,
-.aone-app .aone-sheet__body {
+.kira-app,
+.kira-app .layout,
+.kira-app .layout > *,
+.kira-app .kira-chat-workspace,
+.kira-app .kira-chat-main,
+.kira-app .kira-chat-card,
+.kira-app .kira-message-viewport,
+.kira-app .kira-conversation-rail,
+.kira-app .kira-conversation-list,
+.kira-app .kira-chat-side-rail,
+.kira-app .kira-settings-wrap,
+.kira-app .kira-voice-page,
+.kira-app .kira-voice-transcript,
+.kira-app .kira-home-page,
+.kira-app .kira-aiwu-page,
+.kira-app .kira-gallery-page,
+.kira-app .kira-memories-page,
+.kira-app .kira-dialog,
+.kira-app .kira-sheet,
+.kira-app .kira-sheet__body {
   min-width: 0;
   overflow-x: clip !important;
 }
@@ -134,7 +154,7 @@ body,
 html,
 body,
 #root,
-.aone-app {
+.kira-app {
   width: 100%;
   max-width: 100%;
   min-width: 0 !important;
@@ -148,23 +168,3 @@ body,
   height: 0 !important;
 }
 
-
-/* Chat columns were pulled 30px up: they overlapped the title bar and left an empty band below. */
-.aone-app .layout.aone-ref-layout > .aone-side,
-.aone-app .layout.aone-ref-layout > .aone-chat-workspace,
-.aone-app .aone-chat-workspace > .aone-chat-main,
-.aone-app .aone-chat-workspace > .aone-chat-side-rail {
-  margin-top: 0 !important; /* App.jsx sets -30px inline on the side menu */
-}
-
-/* The title bar cancels exactly the 12px window padding, so the logo and close button are not cut. */
-body .aone-titlebar {
-  margin: -12px -12px 14px;
-}
-
-/* The phone-only "chats" button showed in the desktop side menu: `.nav button` beat mobile.css. */
-@media (min-width: 761px) {
-  .aone-app .nav button.aone-mobile-chats {
-    display: none !important;
-  }
-}
