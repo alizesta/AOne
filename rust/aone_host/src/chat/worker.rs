@@ -871,7 +871,10 @@ impl ChatService {
                 ("memory_ms".to_owned(), memory_ms.to_string()),
                 ("history_load_ms".to_owned(), history_load_ms.to_string()),
                 ("auto_compaction_ms".to_owned(), auto_compaction_ms.to_string()),
-                ("auto_compaction_triggered".to_owned(), auto_compaction_triggered.to_string()),
+                (
+                    "auto_compaction_triggered".to_owned(),
+                    auto_compaction_triggered.to_string(),
+                ),
                 ("emotion_context_ms".to_owned(), emotion_context_ms.to_string()),
                 ("context_build_ms".to_owned(), context_build_ms.to_string()),
                 ("tools_offered".to_owned(), tools_offered.to_string()),
