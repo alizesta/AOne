@@ -152,10 +152,18 @@ impl MemoryWorkerQueue {
     }
 
     pub(super) fn flush(&self) -> Result<Vec<String>, MemoryEmotionError> {
+        self.flush_with_timeout(Duration::from_secs(5))
+    }
+
+    /// Wait for the queue barrier only within the caller's latency budget.
+    pub(super) fn flush_with_timeout(
+        &self,
+        timeout: Duration,
+    ) -> Result<Vec<String>, MemoryEmotionError> {
         let (reply, receiver) = mpsc::sync_channel(1);
         self.push(MemoryWorkItem::Flush(reply))?;
         receiver
-            .recv_timeout(Duration::from_secs(5))
+            .recv_timeout(timeout)
             .map_err(|error| match error {
                 mpsc::RecvTimeoutError::Timeout => MemoryEmotionError::WorkerTimedOut,
                 mpsc::RecvTimeoutError::Disconnected => MemoryEmotionError::NotReady,
@@ -251,7 +259,17 @@ impl MemoryHandle {
     }
 
     /// Wait for all previously enqueued Memory observations/backfill jobs and collect diagnostics.
+    /// This management-path barrier keeps the existing five-second upper bound.
     pub fn flush_observations(&self) -> Result<Vec<String>, MemoryEmotionError> {
+        self.flush_observations_with_timeout(Duration::from_secs(5))
+    }
+
+    /// Wait for pending observations only up to the caller's latency budget.
+    /// A timeout leaves queued work intact so the Runtime-owned worker can finish it later.
+    pub fn flush_observations_with_timeout(
+        &self,
+        timeout: Duration,
+    ) -> Result<Vec<String>, MemoryEmotionError> {
         {
             let state = self
                 .state
@@ -261,7 +279,7 @@ impl MemoryHandle {
                 return Err(MemoryEmotionError::NotReady);
             }
         }
-        self.queue.flush()
+        self.queue.flush_with_timeout(timeout)
     }
 
     /// Observe only a committed message synchronously. The Memory engine's processed-message
@@ -313,5 +331,25 @@ impl MemoryHandle {
             self.schedule_vector_index_after_write(character_id)?;
         }
         Ok(report)
+    }
+}
+
+
+#[cfg(test)]
+mod latency_budget_tests {
+    use super::MemoryWorkerQueue;
+    use crate::memory_emotion::MemoryEmotionError;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn flush_wait_respects_the_callers_latency_budget() {
+        // No worker is draining the queue, so the barrier must time out at the supplied
+        // deadline rather than inheriting the management path's five-second wait.
+        let queue = MemoryWorkerQueue::default();
+        let started = Instant::now();
+        let result = queue.flush_with_timeout(Duration::from_millis(20));
+
+        assert!(matches!(result, Err(MemoryEmotionError::WorkerTimedOut)));
+        assert!(started.elapsed() < Duration::from_millis(500));
     }
 }
