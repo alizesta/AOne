@@ -93,15 +93,22 @@ impl ChatService {
             Ok(diagnostics) => {
                 let elapsed = sync_started.elapsed();
                 if !diagnostics.is_empty() || elapsed >= Duration::from_millis(10) {
+                    let status = if diagnostics.is_empty() {
+                        "completed"
+                    } else {
+                        "degraded"
+                    };
+                    let wait_ms = elapsed.as_millis().to_string();
+                    let budget_ms = CHAT_MEMORY_FLUSH_BUDGET.as_millis().to_string();
                     telemetry::record(RuntimeEvent {
                         component: "memory".to_owned(),
                         operation: "chat_memory_sync".to_owned(),
-                        status: if diagnostics.is_empty() { "completed" } else { "degraded" }.to_owned(),
+                        status: status.to_owned(),
                         duration_ms: Some(elapsed.as_secs_f64() * 1_000.0),
                         trace_id: Some(request_id.to_owned()),
                         details: vec![
-                            ("wait_ms".to_owned(), elapsed.as_millis().to_string()),
-                            ("budget_ms".to_owned(), CHAT_MEMORY_FLUSH_BUDGET.as_millis().to_string()),
+                            ("wait_ms".to_owned(), wait_ms),
+                            ("budget_ms".to_owned(), budget_ms),
                             ("diagnostic_count".to_owned(), diagnostics.len().to_string()),
                         ],
                     });
@@ -111,16 +118,19 @@ impl ChatService {
                 // Timed-out work stays queued; Chat proceeds using the last durable Memory view.
                 let elapsed = sync_started.elapsed();
                 let timed_out = elapsed >= CHAT_MEMORY_FLUSH_BUDGET;
+                let status = if timed_out { "deferred" } else { "unavailable" };
+                let wait_ms = elapsed.as_millis().to_string();
+                let budget_ms = CHAT_MEMORY_FLUSH_BUDGET.as_millis().to_string();
                 telemetry::record(RuntimeEvent {
                     component: "memory".to_owned(),
                     operation: "chat_memory_sync".to_owned(),
-                    status: if timed_out { "deferred" } else { "unavailable" }.to_owned(),
+                    status: status.to_owned(),
                     duration_ms: Some(elapsed.as_secs_f64() * 1_000.0),
                     trace_id: Some(request_id.to_owned()),
                     details: vec![
                         ("stage".to_owned(), "flush".to_owned()),
-                        ("wait_ms".to_owned(), elapsed.as_millis().to_string()),
-                        ("budget_ms".to_owned(), CHAT_MEMORY_FLUSH_BUDGET.as_millis().to_string()),
+                        ("wait_ms".to_owned(), wait_ms),
+                        ("budget_ms".to_owned(), budget_ms),
                     ],
                 });
             }
