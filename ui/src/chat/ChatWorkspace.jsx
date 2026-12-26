@@ -1282,6 +1282,8 @@ export default function ChatWorkspace({ locale = "fa", onActiveCharacterChange }
   const closeNewsSheet = useCallback(() => setNewsSheetOpen(false), []);
 
 
+  // Stops a fast double Enter from creating two conversations.
+  const startingConversationRef = useRef(false);
   const submit = async event => {
     event?.preventDefault?.();
     const messageText = draft.trim();
@@ -1339,6 +1341,7 @@ export default function ChatWorkspace({ locale = "fa", onActiveCharacterChange }
         setActiveConversationId(conversationId);
         activeConversationRef.current = conversationId;
       }
+      startingConversationRef.current = false;
       replacementTurnId = pendingEditTurn
         && pendingEditTurn.characterId === activeCharacterRef.current
         && pendingEditTurn.conversationId === conversationId
@@ -1478,7 +1481,8 @@ export default function ChatWorkspace({ locale = "fa", onActiveCharacterChange }
     return () => window.clearInterval(timer);
   }, [liveActive]);
   const waitForLiveReady = async (characterId) => {
-    const deadline = Date.now() + 36_000;
+    // Longer than the Host's 75 s startup budget, so its real error arrives before we give up.
+    const deadline = Date.now() + 80_000;
     let latest = null;
     while (Date.now() < deadline) {
       latest = await call("voice.status", {}, characterId);

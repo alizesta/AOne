@@ -36,7 +36,7 @@ const WORDS = {
     speakReplies:"خواندن پاسخ‌ها", streamSpeech:"خواندن پیوسته",
     localASR:"ASR محلی", localTTS:"TTS محلی", realtime:"تشخیص زنده محلی",
     barge:"قطع صدای کیرا با صحبت کاربر", fallback:"بازگشت به Local هنگام قطع Live",
-    gemini:"تنظیمات Gemini Live", provider:"شناسه اتصال Google", model:"مدل Live",
+    gemini:"تنظیمات Gemini Live", provider:"شناسه اتصال Google", liveModel:"مدل Live",
     geminiVoice:"صدای Gemini", proactive:"پاسخ صوتی پیش‌دستانه",
     wav:"آزمایش فایل WAV", chooseWav:"انتخاب فایل WAV (حداکثر ۱۰ مگابایت)",
     transcribe:"تبدیل گفتار به متن", transcribing:"در حال پردازش فایل…",

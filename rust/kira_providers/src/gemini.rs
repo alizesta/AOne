@@ -713,7 +713,8 @@ impl ModelProvider for GeminiProvider {
             // Google's documented validator bypass value.
             let needs_signature = {
                 let model = model.trim().to_ascii_lowercase();
-                model.starts_with("gemini-3") || model.starts_with("gemini-4")
+                // Everything but 1.x/2.x, including names without a number (gemini-flash-latest).
+                !(model.starts_with("gemini-1") || model.starts_with("gemini-2"))
             };
             let calls: Vec<Value> = history
                 .iter()

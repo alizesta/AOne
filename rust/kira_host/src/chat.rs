@@ -831,8 +831,7 @@ impl ChatService {
             timeout: self.timeout,
             minimal_thinking: true,
         };
-        let cancelled = AtomicBool::new(false);
-        let (outcome, _) = self.gateway.run(&plan, &request, &cancelled, &mut |_| {});
+        let (outcome, _) = self.gateway.run(&plan, &request, cancel, &mut |_| {});
         let raw_summary = match outcome {
             Run::Completed { text, .. } if !text.trim().is_empty() => text.trim().to_owned(),
             Run::Completed { .. } => return Err("The compaction model returned an empty summary.".to_owned()),

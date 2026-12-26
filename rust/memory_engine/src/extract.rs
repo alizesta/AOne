@@ -73,7 +73,8 @@ fn build_patterns() -> Result<Patterns, regex::Error> {
         },
         FactRule {
             regex: Regex::new(
-                r"(?:اسم\s*من|اسمم|اسم\s*خودم)\s*(?:رو\s*)?(?:هست\s*|ـه\s*)?[:،]?\s*([^\s.,!؟?،]{2,20})",
+                // The separator is required: without it "اسم منو ..." saved "نو" as the name.
+                r"(?:(?:اسم|نام)\s*(?:من|م|خودم))(?:\s+|\s*[:،]\s*)(?:رو\s+)?(?:(?:هست|است|ـه)\s+)?[:،]?\s*([^\s.,!؟?،]{2,20})",
             )?,
             kind: "name",
         },
