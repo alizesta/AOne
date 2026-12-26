@@ -711,12 +711,13 @@ impl ChatService {
         let Some(handle) = lock(&self.emotion).clone() else {
             return;
         };
+        let started = std::time::Instant::now();
         match handle.observe_user_message(character, text, event_id) {
             Ok(signals) => telemetry::record(RuntimeEvent {
                 component: "chat".to_owned(),
                 operation: "emotion_user_message".to_owned(),
                 status: "recorded".to_owned(),
-                duration_ms: None,
+                duration_ms: Some(started.elapsed().as_secs_f64() * 1_000.0),
                 trace_id: Some(event_id.to_owned()),
                 details: vec![("signals".to_owned(), signals.len().to_string())],
             }),
@@ -724,7 +725,7 @@ impl ChatService {
                 component: "chat".to_owned(),
                 operation: "emotion_user_message".to_owned(),
                 status: "rejected".to_owned(),
-                duration_ms: None,
+                duration_ms: Some(started.elapsed().as_secs_f64() * 1_000.0),
                 trace_id: Some(event_id.to_owned()),
                 details: Vec::new(),
             }),
