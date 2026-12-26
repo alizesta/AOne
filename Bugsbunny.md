@@ -239,3 +239,7 @@
 **پیشرفت 2026-12-25:** قاعدهٔ «علت نساز» به راهنمای Chat/Live و یادداشت درخواست ناموفق اضافه شد. timing و correlation هنوز انجام نشده.
 
 **پیشرفت 2026-12-25 (۲):** رکورد `chat/request` در telemetry اکنون trace_id، queue_wait_ms، first_token_ms، مدت کل، error_code و error_detail دارد. اندازه‌گیری جدای مراحل Memory/tool هنوز نیست.
+
+**پیشرفت 2026-12-27:** یک انتظار همگام در مسیر پاسخ پیدا شد: `memory_block` پیش از Gateway برای `flush_observations()` تا ۵ ثانیه منتظر صف Memory می‌ماند. مسیر Chat اکنون از `flush_observations_with_timeout(25ms)` استفاده می‌کند؛ در صورت عقب‌بودن صف، پاسخ با آخرین snapshot پایدار ادامه می‌یابد و کارهای صف حذف نمی‌شوند. API پنج‌ثانیه‌ای برای عملیات مدیریتی حفظ شد. رخداد `chat_memory_sync` زمان انتظار، بودجه و حالت deferred را ثبت می‌کند. زمان ذخیرهٔ همگام Emotion و مراحل تاریخچه، compaction، Emotion context و Context build نیز به telemetry اضافه شده‌اند. شکست Handshake سرور MCP در کد فعلی روی Worker راه‌اندازی می‌شود و به‌تنهایی شواهدی برای توقف مسیر عادی پاسخ Chat نیست.
+
+**اعتبارسنجی فعلی:** job لینوکس `cargo test -p aone-app --lib` با کد تغییرکرده موفق شده است؛ job متناظر Windows هنوز در حال اجراست. خود BUG-125 باز می‌ماند تا trace واقعی یک درخواست کند و منشأ خطای بسته‌شدن Stream نیز با request ID تعیین شود.
