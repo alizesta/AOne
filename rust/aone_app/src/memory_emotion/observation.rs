@@ -151,10 +151,6 @@ impl MemoryWorkerQueue {
             .unwrap_or_else(|_| vec!["Memory worker diagnostic lock was poisoned".to_owned()])
     }
 
-    pub(super) fn flush(&self) -> Result<Vec<String>, MemoryEmotionError> {
-        self.flush_with_timeout(Duration::from_secs(5))
-    }
-
     /// Wait for the queue barrier only within the caller's latency budget.
     pub(super) fn flush_with_timeout(
         &self,
