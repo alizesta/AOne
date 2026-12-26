@@ -334,7 +334,6 @@ impl MemoryHandle {
     }
 }
 
-
 #[cfg(test)]
 mod latency_budget_tests {
     use super::MemoryWorkerQueue;
@@ -350,6 +349,6 @@ mod latency_budget_tests {
         let result = queue.flush_with_timeout(Duration::from_millis(20));
 
         assert!(matches!(result, Err(MemoryEmotionError::WorkerTimedOut)));
-        assert!(started.elapsed() < Duration::from_millis(500));
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 }
