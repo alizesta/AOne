@@ -1,0 +1,45 @@
+/* Liquid glass: white and gold by day, black and crimson by night. Imported last. */
+:root{color-scheme:light dark}
+:root[data-aone-theme="light"]{color-scheme:light}
+:root[data-aone-theme="dark"]{color-scheme:dark}
+html,body{background:light-dark(#f4f3f8,#050406)}
+:root:not([data-aone-contrast="high"]) .aone-app,
+:root:not([data-aone-contrast="high"]) .aone-app[data-aone-character]{
+  --th-bg:light-dark(#f4f3f8,#050406);
+  --th-panel:light-dark(rgba(255,255,255,.46),rgba(18,12,15,.55));
+  --th-raised:light-dark(rgba(255,255,255,.66),rgba(44,30,38,.6));
+  --th-line:light-dark(rgba(176,140,55,.30),rgba(190,48,82,.34));
+  --th-text:light-dark(#1f1d1a,#f3ecee);
+  --th-muted:light-dark(#6c675c,#a8969c);
+  --th-neon:light-dark(#a8842c,#b32647);
+  --th-ink:#fff;
+  --th-glow:light-dark(rgba(190,150,55,.30),rgba(179,38,71,.42));
+  --aone-accent:var(--th-neon)!important;--aone-accent-strong:light-dark(#8a6a1d,#e0607d)!important;
+  --aone-accent-soft:light-dark(#7a5a10,#e8899e)!important;--aone-glow:var(--th-glow)!important;
+  --violet:var(--th-neon);--cyan:var(--th-neon);--aone-neon-blue:var(--th-neon);
+  --aone-neon-pink:var(--aone-accent-strong);--aone-neon-ink:var(--th-ink);
+  background:
+    radial-gradient(circle at 92% 6%,light-dark(rgba(255,214,130,.55),rgba(140,18,50,.34)),transparent 40%),
+    radial-gradient(circle at 4% 45%,light-dark(rgba(182,208,255,.50),rgba(70,8,30,.32)),transparent 45%),
+    radial-gradient(circle at 70% 100%,light-dark(rgba(255,204,190,.45),rgba(120,14,44,.24)),transparent 45%),
+    var(--th-bg)!important;
+}
+.aone-app .backdrop .orb,.aone-app .backdrop .grid{display:none}
+.aone-app .aone-settings-wrap{background:transparent!important}
+.aone-app .layout .glass-surface,
+.aone-app .aone-settings .aone-settings__list,
+.aone-app .layout .aone-composer,
+.aone-app .layout .aone-chat-main .aone-message__bubble{
+  -webkit-backdrop-filter:blur(20px) saturate(1.7);backdrop-filter:blur(20px) saturate(1.7);
+}
+:root:not([data-aone-contrast="high"]) .aone-app .layout .glass-surface{
+  border:1px solid light-dark(rgba(255,255,255,.8),rgba(255,255,255,.09))!important;border-radius:22px;
+  box-shadow:0 10px 30px light-dark(rgba(80,70,40,.12),rgba(0,0,0,.45)),inset 0 1.5px 1px light-dark(#fff,rgba(255,255,255,.12))!important;
+}
+:root:not([data-aone-contrast="high"]) .aone-app .layout .aone-composer{border-radius:26px}
+:root:not([data-aone-contrast="high"]) .aone-app .layout .aone-chat-main .aone-message__bubble{border-radius:20px}
+:root:not([data-aone-contrast="high"]) .aone-app :is(.nav.aone-side>button.selected,.aone-glass-button--accent,.aone-glass-tabs button[aria-selected="true"],.aone-glass-segmented button[aria-pressed="true"],.aone-send-button:not(.is-stop):not(:disabled)),
+:root:not([data-aone-contrast="high"]) .aone-app :is(.nav.aone-side>button.selected,.aone-glass-button--accent) *{color:#fff!important}
+:root:not([data-aone-contrast="high"]) .aone-app .nav.aone-side>button.selected{background:var(--th-neon)!important;border-color:var(--th-neon)!important;border-radius:999px}
+:root:not([data-aone-contrast="high"]) .aone-app :is(.aone-side-brand strong,.aone-side-brand strong *,.nav.aone-side>button:not(.selected) .aone-icon){color:var(--aone-accent-strong)!important}
+:root:not([data-aone-contrast="high"]) .aone-app :is(.aone-settings,.aone-help) :is(h2,h3,h4,p[role="status"]){color:var(--aone-accent-soft)}
