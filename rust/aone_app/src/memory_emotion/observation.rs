@@ -27,7 +27,10 @@ pub(super) enum MemoryWorkItem {
         limit: usize,
         reply: SyncSender<Result<BackfillReport, MemoryEmotionError>>,
     },
-    Flush(SyncSender<Vec<String>>),
+    Flush {
+        id: u64,
+        reply: SyncSender<Vec<String>>,
+    },
 }
 
 impl MemoryWorkItem {
@@ -48,7 +51,7 @@ impl MemoryWorkItem {
                     .saturating_add(row.flags.local_date.len())
                     .saturating_add(96)
             }),
-            Self::Flush(_) => 0,
+            Self::Flush { .. } => 0,
         }
     }
 }
@@ -64,6 +67,7 @@ pub(super) struct MemoryWorkState {
     pub(super) pending_bytes: usize,
     pub(super) pending_vector_characters: HashSet<CharacterId>,
     pub(super) diagnostics: VecDeque<String>,
+    pub(super) next_flush_id: u64,
     pub(super) stopping: bool,
 }
 
@@ -157,13 +161,46 @@ impl MemoryWorkerQueue {
         timeout: Duration,
     ) -> Result<Vec<String>, MemoryEmotionError> {
         let (reply, receiver) = mpsc::sync_channel(1);
-        self.push(MemoryWorkItem::Flush(reply))?;
-        receiver
-            .recv_timeout(timeout)
-            .map_err(|error| match error {
-                mpsc::RecvTimeoutError::Timeout => MemoryEmotionError::WorkerTimedOut,
-                mpsc::RecvTimeoutError::Disconnected => MemoryEmotionError::NotReady,
-            })
+        let flush_id = {
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|_| MemoryEmotionError::LockPoisoned)?;
+            if state.stopping {
+                return Err(MemoryEmotionError::NotReady);
+            }
+            if state.pending.len() >= MEMORY_WORK_QUEUE_CAPACITY {
+                return Err(MemoryEmotionError::WorkerQueueFull);
+            }
+            let id = state.next_flush_id;
+            state.next_flush_id = id
+                .checked_add(1)
+                .ok_or(MemoryEmotionError::WorkerQueueFull)?;
+            state.pending.push_back(MemoryWorkItem::Flush { id, reply });
+            self.wake.notify_one();
+            id
+        };
+
+        match receiver.recv_timeout(timeout) {
+            Ok(diagnostics) => Ok(diagnostics),
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                // If the worker has not reached this barrier yet, remove it so repeated
+                // latency-budget timeouts cannot fill the bounded queue with stale markers.
+                if let Ok(mut state) = self.state.lock() {
+                    if let Some(index) = state.pending.iter().position(
+                        |item| matches!(item, MemoryWorkItem::Flush { id, .. } if *id == flush_id),
+                    ) {
+                        if let Some(item) = state.pending.remove(index) {
+                            state.pending_bytes = state
+                                .pending_bytes
+                                .saturating_sub(item.estimated_bytes());
+                        }
+                    }
+                }
+                Err(MemoryEmotionError::WorkerTimedOut)
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => Err(MemoryEmotionError::NotReady),
+        }
     }
 
     pub(super) fn stop(&self) {
@@ -346,5 +383,9 @@ mod latency_budget_tests {
 
         assert!(matches!(result, Err(MemoryEmotionError::WorkerTimedOut)));
         assert!(started.elapsed() < Duration::from_secs(1));
+        assert!(
+            queue.state.lock().unwrap().pending.is_empty(),
+            "a timed-out Flush marker must not accumulate in the Memory queue"
+        );
     }
 }
