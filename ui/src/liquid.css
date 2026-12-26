@@ -2,6 +2,8 @@
 :root{color-scheme:light dark}
 :root[data-aone-theme="light"]{color-scheme:light}
 :root[data-aone-theme="dark"]{color-scheme:dark}
+/* character-theme.css sets color-scheme on the app element; it must follow the chosen theme. */
+:root[data-aone-theme] .aone-app,:root[data-aone-theme] .aone-app[data-aone-character]{color-scheme:inherit}
 html,body{background:light-dark(#f4f3f8,#050406)}
 :root:not([data-aone-contrast="high"]) .aone-app,
 :root:not([data-aone-contrast="high"]) .aone-app[data-aone-character]{
