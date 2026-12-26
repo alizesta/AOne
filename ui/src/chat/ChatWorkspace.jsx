@@ -547,16 +547,6 @@ export default function ChatWorkspace({ locale = "fa", onActiveCharacterChange }
   const call = useCallback((command, payload = {}, characterId) =>
     callCore(command, payload, characterId), []);
 
-  const [desktopKill, setDesktopKill] = useState(false);
-  const toggleDesktopKill = async () => {
-    try {
-      const res = await call("desktop.kill", { engaged: !desktopKill }, "kira");
-      setDesktopKill(res?.engaged === true);
-    } catch {
-      setStatusMessage(fa ? "تغییر وضعیت توقف اضطراری انجام نشد." : "Could not change the desktop kill switch.");
-    }
-  };
-
   const callShell = useCallback(async (method, ...args) => {
     const nativeMethod = window.kiraShell?.[method];
     if (typeof nativeMethod !== "function") return false;
@@ -1324,6 +1314,11 @@ export default function ChatWorkspace({ locale = "fa", onActiveCharacterChange }
       }
       return;
     }
+    // A second Enter while the first message is still creating its conversation made two.
+    if (!activeConversationRef.current) {
+      if (startingConversationRef.current) return;
+      startingConversationRef.current = true;
+    }
     setError("");
     setStatusMessage("");
     let conversationId = activeConversationRef.current;
@@ -1437,6 +1432,7 @@ export default function ChatWorkspace({ locale = "fa", onActiveCharacterChange }
         await refreshActiveConversation();
       }
     } catch (cause) {
+      startingConversationRef.current = false;
       setBusy(false);
       setActiveRequestId("");
       requestIdRef.current = "";
@@ -2142,7 +2138,7 @@ export default function ChatWorkspace({ locale = "fa", onActiveCharacterChange }
             <textarea aria-label={text.composer} value={draft} rows={1} disabled={!bridgeReady || loading || isBusy}
               placeholder={text.composer} onChange={event => setDraft(event.target.value)}
               onKeyDown={event => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   void submit(event);
                 }
