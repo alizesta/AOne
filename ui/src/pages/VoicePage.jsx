@@ -18,7 +18,7 @@ import { useI18n } from "@kira/i18n";
 const WORDS = {
   fa: {
     title:"تنظیمات صدا", subtitle:"کنترل مستقیم Voice Runtime از طریق Core",
-    unavailable:"برای استفاده از این صفحه، WebShell دسکتاپ باید به Core متصل باشد.",
+    shellUnavailable:"برای استفاده از این صفحه، WebShell دسکتاپ باید به Core متصل باشد.",
     connecting:"در حال اتصال به Voice Runtime…", connected:"اتصال به Core برقرار است",
     refresh:"به‌روزرسانی", route:"مسیر مکالمه", local:"محلی", live:"Gemini Live",
     start:"شروع مکالمه", stop:"توقف مکالمه", mute:"قطع میکروفن", unmute:"وصل کردن میکروفن", muteUnavailable:"قطع میکروفن در مسیر Gemini Live پشتیبانی نمی‌شود.", idle:"آماده", active:"فعال",
@@ -66,7 +66,7 @@ const WORDS = {
   },
   en: {
     title:"Voice settings", subtitle:"Direct controls for Kira's Voice Runtime",
-    unavailable:"The desktop WebShell must be connected to Core to use this page.",
+    shellUnavailable:"The desktop WebShell must be connected to Core to use this page.",
     connecting:"Connecting to Voice Runtime…", connected:"Connected to Core",
     refresh:"Refresh", route:"Conversation route", local:"Local", live:"Gemini Live",
     start:"Start conversation", stop:"Stop conversation", mute:"Mute microphone", unmute:"Unmute microphone", muteUnavailable:"Microphone mute is unavailable on the Gemini Live route.", idle:"Ready", active:"Active",
@@ -84,7 +84,7 @@ const WORDS = {
     speakReplies:"Speak replies", streamSpeech:"Stream speech",
     localASR:"Local ASR", localTTS:"Local TTS", realtime:"Local real-time recognition",
     barge:"Interrupt Kira when the user speaks", fallback:"Use Local if Live disconnects",
-    gemini:"Gemini Live settings", provider:"Google connection ID", model:"Live model",
+    gemini:"Gemini Live settings", provider:"Google connection ID", liveModel:"Live model",
     geminiVoice:"Gemini voice", proactive:"Proactive audio responses",
     wav:"WAV file test", chooseWav:"Choose WAV file (maximum 10 MB)",
     transcribe:"Transcribe file", transcribing:"Processing file…",
@@ -361,9 +361,9 @@ export default function VoicePage() {
 
   const call = useCallback(async (command, payload = {}) => {
     const api = clientRef.current;
-    if (!api) throw new Error(t.unavailable);
+    if (!api) throw new Error(t.shellUnavailable);
     return api.call(command, payload);
-  }, [t.unavailable]);
+  }, [t.shellUnavailable]);
 
   const sendVoiceTranscript = useCallback(async (text, characterId) => {
     setVoiceSubmissionStatus(fa ? "در حال ارسال متن صوتی به گفتگو…" : "Sending voice transcript to chat…");
@@ -960,8 +960,8 @@ export default function VoicePage() {
     return <section className="kira-voice-page" dir={fa ? "rtl" : "ltr"} aria-live="polite">
       <GlassPanel tier="frost" className="kira-voice-intro">
         <h1>{t.title}</h1>
-        <p>{error || t.unavailable}</p>
-        <small>{clientReady ? t.connecting : t.unavailable}</small>
+        <p>{error || t.shellUnavailable}</p>
+        <small>{clientReady ? t.connecting : t.shellUnavailable}</small>
         <GlassButton disabled={!clientReady || globalBusy} onClick={() => void load()}>{t.refresh}</GlassButton>
       </GlassPanel>
     </section>;
@@ -1128,8 +1128,8 @@ export default function VoicePage() {
             onBlur={() => void save("gemini_live_provider", String(settings.gemini_live_provider || ""))} />
         </div>
         <div className="kira-voice-field">
-          <span>{t.model}</span>
-          <GlassField aria-label={t.model} value={String(settings.gemini_live_model || "")} disabled={globalBusy}
+          <span>{t.liveModel}</span>
+          <GlassField aria-label={t.liveModel} value={String(settings.gemini_live_model || "")} disabled={globalBusy}
             onChange={event => setSettings(previous => ({...previous,gemini_live_model:event.target.value}))}
             onBlur={() => void save("gemini_live_model", String(settings.gemini_live_model || ""))} />
         </div>
