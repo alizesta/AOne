@@ -1,22 +1,19 @@
 import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { AvatarSlot } from "./components/AvatarSlot.jsx";
 import { NAVIGATION_ITEMS, resolvePage } from "./navigation/pageRegistry.js";
 import { GlassSurface } from "./glass/GlassSurface.jsx";
-import { GlassSegmented } from "@kira/glass";
-import { I18nProvider, useI18n } from "@kira/i18n";
-import { createSettingsBridgeClient } from "@kira/settings/bridge-client";
-import { call as callCore, isTauriAvailable } from "./bridge/call.js";
+import { GlassSegmented } from "@aone/glass";
+import { I18nProvider, useI18n } from "@aone/i18n";
+import { createSettingsBridgeClient } from "@aone/settings/bridge-client";
+import { call as callCore } from "./bridge/call.js";
+import { formatBoundaryError } from "./platform/error-report.js";
 import { Icon, EMBLEM } from "./components/Icon.jsx";
 import PerformanceProbe from "./performance/PerformanceProbe.jsx";
 import NativeTitlebar from "./components/NativeTitlebar.jsx";
 const ChatWorkspace = lazy(() => import("./chat/ChatWorkspace.jsx"));
 const CompanionWindow = lazy(() => import("./components/CompanionWindow.jsx"));
 
-const HomePage = lazy(() => import("./pages/HomePage.jsx"));
-const AIWUPage = lazy(() => import("./pages/AIWUPage.jsx"));
 const MemoriesPage = lazy(() => import("./pages/MemoriesPage.jsx"));
 const GalleryPage = lazy(() => import("./pages/GalleryPage.jsx"));
-const ProjectsPage = lazy(() => import("./pages/ProjectsPage.jsx"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage.jsx"));
 const VoicePage = lazy(() => import("./pages/VoiceControlPage.jsx"));
 
@@ -30,7 +27,7 @@ function readStoredPage() {
 }
 
 function publishShellFeedback(kind, message) {
-  window.dispatchEvent(new CustomEvent("kira-shell-feedback", { detail: { kind, message } }));
+  window.dispatchEvent(new CustomEvent("aone-shell-feedback", { detail: { kind, message } }));
 }
 
 function ShellFeedbackRegion({ locale }) {
@@ -43,11 +40,11 @@ function ShellFeedbackRegion({ locale }) {
       if (typeof detail.message !== "string" || !detail.message.trim()) return;
       setFeedback({ kind: detail.kind, message: detail.message.slice(0, 320) });
     };
-    window.addEventListener("kira-shell-feedback", receive);
-    return () => window.removeEventListener("kira-shell-feedback", receive);
+    window.addEventListener("aone-shell-feedback", receive);
+    return () => window.removeEventListener("aone-shell-feedback", receive);
   }, []);
   if (!feedback) return null;
-  return <div className={`kira-shell-feedback kira-shell-feedback--${feedback.kind}`}
+  return <div className={`aone-shell-feedback aone-shell-feedback--${feedback.kind}`}
     role={feedback.kind === "error" ? "alert" : "status"} aria-live={feedback.kind === "error" ? "assertive" : "polite"}>
     <span>{feedback.message}</span>
     <button type="button" onClick={() => setFeedback(null)} aria-label={fa ? "بستن پیام" : "Dismiss message"}>×</button>
@@ -57,18 +54,59 @@ function ShellFeedbackRegion({ locale }) {
 class ShellErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { failed: false };
+    this.state = { failed: false, diagnostic: "", copied: false };
   }
   static getDerivedStateFromError() {
-    return { failed: true };
+    return { failed: true, copied: false };
+  }
+  componentDidCatch(error, info) {
+    const message = formatBoundaryError(error, info);
+    this.setState({ diagnostic: message, copied: false });
+    // Keep exception details in the local Host console; the fatal screen stays generic.
+    void callCore("console.report", { level: "error", message }, "kira").catch(() => {});
+  }
+  async copyDiagnostic() {
+    const text = this.state.diagnostic;
+    if (!text) return;
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
+    } catch {
+      // Fall back to the clipboard path available in older embedded WebViews.
+    }
+    if (!copied) {
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.setAttribute("readonly", "");
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.append(field);
+      field.select();
+      try { copied = document.execCommand("copy"); } catch { copied = false; }
+      field.remove();
+    }
+    this.setState({ copied });
+    if (!copied) {
+      try { window.prompt("Copy the local AOne UI diagnostic:", text); } catch { /* Clipboard access may be restricted. */ }
+    }
   }
   render() {
     if (!this.state.failed) return this.props.children;
     const fa = typeof document !== "undefined" && document.documentElement.lang === "fa";
-    return <main className="kira-shell-fatal" role="alert">
+    return <main className="aone-shell-fatal" role="alert">
       <h1>{fa ? "بخشی از رابط کاربری با خطا روبه‌رو شد" : "The interface encountered an error"}</h1>
       <p>{fa ? "اطلاعات حساس خطا نمایش داده نمی‌شود. می‌توانی رابط را دوباره بارگذاری کنی." : "Sensitive error details are hidden. You can retry rendering the interface."}</p>
-      <button type="button" onClick={() => this.setState({ failed: false })}>{fa ? "تلاش دوباره" : "Try again"}</button>
+      <div className="aone-shell-fatal__actions">
+        <button type="button" onClick={() => this.copyDiagnostic()} disabled={!this.state.diagnostic}>
+          {this.state.copied ? (fa ? "گزارش کپی شد" : "Diagnostic copied") : (fa ? "کپی گزارش عیب‌یابی" : "Copy diagnostic")}
+        </button>
+        <button type="button" onClick={() => this.setState({ failed: false, diagnostic: "", copied: false })}>
+          {fa ? "تلاش دوباره" : "Try again"}
+        </button>
+      </div>
     </main>;
   }
 }
@@ -100,67 +138,10 @@ const perfStripStyle = {
   margin: 0
 };
 
-// Short status line under each character's name. It rotates every three hours. Memory-based lines come later.
-const PRESENCE_LINES = {
-  kira: [["تنها نیستی.", "You are not alone."], ["امروز کنارت هستم.", "I am here with you today."], ["یه قهوه بخور و نفس بکش.", "Take a breath and a coffee."]],
-  ren: [["همیشه یه راه پیدا می‌کنیم.", "We always find a way."], ["کمی استراحت کن.", "Rest a little."]],
-  mika: [["دلم برای حرف زدن تنگ شده.", "I miss talking with you."], ["بیا یه چیز قشنگ بسازیم.", "Let's make something nice."]]
-};
-// Built-in line (rotates every three hours) used until the Core has written today's line.
-function fallbackPresenceLine(id, fa) {
-  const lines = PRESENCE_LINES[id] || [];
-  if (lines.length === 0) return "";
-  const slot = Math.floor(Date.now() / (3 * 60 * 60 * 1000));
-  const pair = lines[slot % lines.length];
-  return fa ? pair[0] : pair[1];
-}
-
-function presenceText(stored, id, fa) {
-  const line = stored[id];
-  return line ? (fa ? line.fa : line.en) : fallbackPresenceLine(id, fa);
-}
-
-const PRESENCE_IDS = ["kira", "ren", "mika"];
-const PRESENCE_POLL_MS = 30 * 60 * 1000;
-const PRESENCE_RETRY_MS = 20 * 1000;
-
-/**
- * The Core rewrites each character's line once a day (presence.current). The first call after a
- * day starts the rewrite and returns the old line, so poll again shortly while it is running.
- * Without the Core, or when a read fails, the built-in line stays.
- */
-function usePresenceLines() {
-  const [lines, setLines] = useState({});
-  useEffect(() => {
-    if (!isTauriAvailable()) return undefined;
-    let cancelled = false;
-    let timer = 0;
-    const load = async () => {
-      let refreshing = false;
-      await Promise.all(PRESENCE_IDS.map(async id => {
-        try {
-          const result = await callCore("presence.current", { character_id: id }, id);
-          if (cancelled) return;
-          refreshing = refreshing || result?.refreshing === true;
-          if (typeof result?.fa === "string" && typeof result?.en === "string") {
-            setLines(current => current[id]?.fa === result.fa && current[id]?.en === result.en
-              ? current : { ...current, [id]: { fa: result.fa, en: result.en } });
-          }
-        } catch { /* keep the previous or built-in line */ }
-      }));
-      if (!cancelled) timer = window.setTimeout(load, refreshing ? PRESENCE_RETRY_MS : PRESENCE_POLL_MS);
-    };
-    void load();
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, []);
-  return lines;
-}
-
 // Pulls the sidebar up so it starts at the top edge of the window, above the old header row.
 const sidebarStyle = { marginTop: -30 };
 
 function AppContent() {
-  const presence = usePresenceLines();
   const {
     locale, setLocale,
     fontScale, setFontScale,
@@ -169,7 +150,6 @@ function AppContent() {
     setReduceMotion
   } = useI18n();
   const [activePage, setActivePage] = useState(readStoredPage);
-  const [activeCharacterId, setActiveCharacterId] = useState("kira");
   const [pendingChatCommand, setPendingChatCommand] = useState(null);
   const fa = locale === "fa";
   const activeNavigationPage = activePage;
@@ -183,14 +163,18 @@ function AppContent() {
     void callCore("settings.set", { key: "ui_font_scale", value }).catch(() => {});
   }, [setFontScale]);
 
+  const changeLocale = useCallback(value => {
+    setLocale(value);
+    void callCore("settings.set", { key: "ui_lang", value }).catch(() => {});
+  }, [setLocale]);
+
   useEffect(() => {
     let active = true;
     const client = createSettingsBridgeClient((command, payload, characterId) =>
       callCore(command, payload, characterId));
-    void client.get(["active_character_id", "ui_lang", "ui_font_scale", "ui_high_contrast", "ui_reduce_transparency", "ui_reduce_motion"])
+    void client.get(["ui_lang", "ui_font_scale", "ui_high_contrast", "ui_reduce_transparency", "ui_reduce_motion"])
       .then(values => {
         if (!active) return;
-        if (["kira", "ren", "mika"].includes(String(values.active_character_id || "").toLowerCase())) setActiveCharacterId(String(values.active_character_id).toLowerCase());
         if (values.ui_lang === "fa" || values.ui_lang === "en") setLocale(values.ui_lang);
         if ([100, 110, 125, 150].includes(Number(values.ui_font_scale))) setFontScale(/** @type {any} */ (Number(values.ui_font_scale)));
         if (typeof values.ui_high_contrast === "boolean") setHighContrast(values.ui_high_contrast);
@@ -203,8 +187,8 @@ function AppContent() {
   useEffect(() => {
     let nativeLifecycleActive = false;
     const activateNativePage = () => {
-      if (!window.kiraShell?.notifyPageLifecycle) return;
-      Promise.resolve(window.kiraShell.notifyPageLifecycle(activePage, true)).catch(() => {
+      if (!window.aoneShell?.notifyPageLifecycle) return;
+      Promise.resolve(window.aoneShell.notifyPageLifecycle(activePage, true)).catch(() => {
         publishShellFeedback("error", fa ? "وضعیت صفحه به میزبان دسکتاپ اعلام نشد." : "The desktop host did not accept the page lifecycle update.");
       });
       nativeLifecycleActive = true;
@@ -213,14 +197,14 @@ function AppContent() {
       const pageId = event.detail?.pageId;
       if (resolvePage(pageId)) setActivePage(pageId);
     };
-    window.addEventListener("kira-shell-navigate", nativeNavigate);
-    window.dispatchEvent(new CustomEvent("kira-page-activated", { detail: { pageId: activePage } }));
+    window.addEventListener("aone-shell-navigate", nativeNavigate);
+    window.dispatchEvent(new CustomEvent("aone-page-activated", { detail: { pageId: activePage } }));
     activateNativePage();
     return () => {
-      window.removeEventListener("kira-shell-navigate", nativeNavigate);
-      window.dispatchEvent(new CustomEvent("kira-page-deactivated", { detail: { pageId: activePage } }));
+      window.removeEventListener("aone-shell-navigate", nativeNavigate);
+      window.dispatchEvent(new CustomEvent("aone-page-deactivated", { detail: { pageId: activePage } }));
       if (nativeLifecycleActive) {
-        try { window.kiraShell?.notifyPageLifecycle?.(activePage, false); } catch { /* Ignore host teardown races. */ }
+        try { window.aoneShell?.notifyPageLifecycle?.(activePage, false); } catch { /* Ignore host teardown races. */ }
       }
     };
   }, [activePage, fa]);
@@ -237,7 +221,7 @@ function AppContent() {
     if (!resolvePage(pageId)) return;
     if (pageId !== "chat") setPendingChatCommand(null);
     setActivePage(pageId);
-    const nativeNavigate = window.kiraShell?.navigate;
+    const nativeNavigate = window.aoneShell?.navigate;
     if (typeof nativeNavigate !== "function") return;
     try {
       const navigation = nativeNavigate(pageId);
@@ -249,14 +233,14 @@ function AppContent() {
     }
   };
 
-  return <main className="app kira-app" dir={fa ? "rtl" : "ltr"} data-kira-character={activeCharacterId}>
+  return <main className="app aone-app" dir={fa ? "rtl" : "ltr"} data-aone-character="kira">
     <div className="backdrop" data-glisse-backdrop><i className="orb a" /><i className="orb b" /><i className="grid" /></div>
     <NativeTitlebar locale={locale} />
-    <div style={perfStripStyle} className="kira-perf-strip"><PerformanceProbe locale={locale} /></div>
+    <div style={perfStripStyle} className="aone-perf-strip"><PerformanceProbe locale={locale} /></div>
     <ShellFeedbackRegion locale={locale} />
-    <div className={"layout kira-ref-layout" + (activePage === "chat" || activePage === "home" ? " layout--chat" : "")} dir="ltr">
-      <GlassSurface className="nav kira-side" style={sidebarStyle} role="navigation" aria-label={fa ? "ناوبری اصلی" : "Main navigation"}>
-        <div className="kira-side-brand"><strong><Icon name="cat" size={34} /> KIRA <Icon name="sparkle" size={18} /></strong><small>Your AI Companion</small></div>
+    <div className={"layout aone-ref-layout" + (activePage === "chat" ? " layout--chat" : "")} dir="ltr">
+      <GlassSurface className="nav aone-side" style={sidebarStyle} role="navigation" aria-label={fa ? "ناوبری اصلی" : "Main navigation"}>
+        <div className="aone-side-brand"><strong><Icon name="cat" size={34} /> AONE <Icon name="sparkle" size={18} /></strong><small>Your AI Companion</small></div>
         {NAVIGATION_ITEMS.map(item =>
           <button key={item.id} type="button"
             className={item.kind === "page" && activeNavigationPage === item.id ? "selected" : ""}
@@ -271,29 +255,20 @@ function AppContent() {
             }}>
             <Icon name={item.icon} /><small dir="auto">{fa ? item.label.fa : item.label.en}</small>
           </button>)}
-        <div id="kira-side-conversations" />
-        <div className="kira-side-people">
-          <h4>{fa ? "افراد" : "Quick People"}</h4>
-          {["Kira", "Ren", "Mika"].map(name => <button key={name} type="button" data-character={name.toLowerCase()}
-            onClick={() => { navigate("chat"); setPendingChatCommand({ eventName: "kira-select-character", detail: { id: name.toLowerCase() } }); }}>
-            <AvatarSlot size="small" label={name} /><small>{name}<em><Icon name={EMBLEM[name.toLowerCase()]} /> <span dir="auto">{presenceText(presence, name.toLowerCase(), fa)}</span></em></small>
-          </button>)}
-        </div>
+        <div id="aone-side-conversations" />
       </GlassSurface>
 
-      {activePage === "aiwu" ? <Suspense fallback={<PageLoading fa={fa} />}><AIWUPage /></Suspense> :
-        activePage === "home" ? <Suspense fallback={<PageLoading fa={fa} />}><HomePage onSelectCharacter={id => { navigate("chat"); setPendingChatCommand({ eventName: "kira-select-character", detail: { id } }); }} /></Suspense> :
-        activePage === "chat" ? <Suspense fallback={<PageLoading fa={fa} />}><ChatWorkspace locale={locale} onActiveCharacterChange={setActiveCharacterId} /></Suspense> :
+      {activePage === "chat" ? <Suspense fallback={<PageLoading fa={fa} />}><ChatWorkspace locale={locale} /></Suspense> :
         activePage === "memories" ? <Suspense fallback={<PageLoading fa={fa} />}><MemoriesPage lang={locale} /></Suspense> :
-        activePage === "projects" ? <Suspense fallback={<PageLoading fa={fa} />}><ProjectsPage lang={locale} /></Suspense> :
         activePage === "gallery" ? <Suspense fallback={<PageLoading fa={fa} />}><GalleryPage lang={locale} /></Suspense> :
-        activePage === "settings" ? <Suspense fallback={<PageLoading fa={fa} />}><div className="kira-settings-wrap">
-          <div className="kira-ui-prefs">
-            <GlassSegmented label={fa ? "زبان" : "Language"} value={locale} options={[{ value: "fa", label: "فارسی" }, { value: "en", label: "English" }]} onChange={setLocale} />
+        activePage === "settings" ? <Suspense fallback={<PageLoading fa={fa} />}><div className="aone-settings-wrap">
+          <div className="aone-ui-prefs">
+            <GlassSegmented label={fa ? "زبان" : "Language"} value={locale} options={[{ value: "fa", label: "فارسی" }, { value: "en", label: "English" }]} onChange={changeLocale} />
             <GlassSegmented label={fa ? "اندازه متن" : "Text size"} value={String(fontScale)} options={fontScaleOptions} onChange={value => changeFontScale(Number(value))} />
           </div>
-          <div className="kira-settings-memory">
+          <div className="aone-settings-memory">
             <button type="button" onClick={() => navigate("memories")}><Icon name="memories" /><span>{fa ? "حافظه" : "Memories"}</span></button>
+            <button type="button" onClick={() => navigate("voice")}><Icon name="voice" /><span>{fa ? "صدا" : "Voice"}</span></button>
           </div>
           <SettingsPage lang={locale} /></div></Suspense> :
         activePage === "voice" ? <Suspense fallback={<PageLoading fa={fa} />}><VoicePage /></Suspense> :
@@ -306,7 +281,7 @@ const isCompanionWindow = typeof window !== "undefined" &&
   new URLSearchParams(window.location.search).get("window") === "companion";
 
 export default function App() {
-  return <I18nProvider initialLocale="fa">
+  return <I18nProvider initialLocale="en">
     <ShellErrorBoundary>{isCompanionWindow ? <Suspense fallback={null}><CompanionWindow /></Suspense> : <AppContent />}</ShellErrorBoundary>
   </I18nProvider>;
 }

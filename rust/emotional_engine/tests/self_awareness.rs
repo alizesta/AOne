@@ -1,5 +1,5 @@
 //! Public contracts for the KR-08 unified self-awareness facade.
-use kira_emotional_engine::{
+use aone_emotional_engine::{
     AggregateSnapshotError, CapabilityEstimate, CapabilityEvidence, CapabilityLimit, CharacterId,
     CharacterProfile, EmotionEvent, EmotionEventPayload, EmotionalEngine, EmotionalMemory,
     EventProvenance, EvidenceSource, EvidenceStatus, FeedbackCategory, MemoryKind,
@@ -25,7 +25,7 @@ fn profile(value: &str, name: &str) -> CharacterProfile {
 
 fn trio() -> SelfAwarenessRuntime {
     let mut runtime = SelfAwarenessRuntime::new();
-    for (key, name) in [("kira", "Kira"), ("ren", "Ren"), ("mika", "Mika")] {
+    for (key, name) in [("kira", "AOne"), ("ren", "Ren"), ("mika", "Mika")] {
         runtime.register(profile(key, name), T0).unwrap();
     }
     runtime
@@ -67,7 +67,7 @@ fn registration_never_replaces_or_invents_characters() {
         runtime.register(profile("kira", "Impostor"), T0),
         Err(SelfAwarenessError::DuplicateCharacter)
     );
-    assert_eq!(runtime.view(&id("kira"), T0).unwrap().display_name, "Kira");
+    assert_eq!(runtime.view(&id("kira"), T0).unwrap().display_name, "AOne");
     assert_eq!(
         runtime.register(profile("zed", "Zed"), f64::NAN),
         Err(SelfAwarenessError::InvalidTimestamp)
@@ -138,7 +138,7 @@ fn aggregate_memory_restore_recall_and_snapshot_are_character_scoped() {
     let kira = id("kira");
     let memory = EmotionalMemory::new(
         kira.clone(),
-        "kira-memory-aggregate",
+        "aone-memory-aggregate",
         MemoryKind::Interaction,
         "A difficult exam",
         22.0,
@@ -161,7 +161,7 @@ fn aggregate_memory_restore_recall_and_snapshot_are_character_scoped() {
         .unwrap()
         .contains("[]"));
     let aggregate = runtime.aggregate_snapshot_json(&kira, T0 + 1.0).unwrap();
-    assert!(aggregate.contains("kira-memory-aggregate"));
+    assert!(aggregate.contains("aone-memory-aggregate"));
 
     let mut restored = trio();
     restored
@@ -259,7 +259,7 @@ fn aggregate_memory_restore_rejects_cross_character_records_atomically() {
 fn user_turn_matches_direct_engine_calls_and_defaults_mirror_python() {
     assert_eq!(DEFAULT_MODEL_SIGNAL_WEIGHT, 0.6);
     let mut runtime = SelfAwarenessRuntime::new();
-    runtime.register(profile("kira", "Kira"), T0).unwrap();
+    runtime.register(profile("kira", "AOne"), T0).unwrap();
     let turn = UserTurn {
         signals: vec![UserSignal::Praise, UserSignal::Joke],
         model_signals: vec![UserSignal::Thanks],
@@ -460,14 +460,14 @@ fn feedback_learning_is_owned_by_facade_and_survives_aggregate_restore() {
         )
         .unwrap();
 
-    let kira_learning: serde_json::Value =
+    let aone_learning: serde_json::Value =
         serde_json::from_str(&runtime.learning_json(&kira).unwrap()).unwrap();
     let ren_learning: serde_json::Value =
         serde_json::from_str(&runtime.learning_json(&ren).unwrap()).unwrap();
-    assert_eq!(kira_learning["revision"]["version"], 1);
+    assert_eq!(aone_learning["revision"]["version"], 1);
     assert_eq!(ren_learning["revision"]["version"], 0);
     assert_ne!(
-        kira_learning["profile"]["traits"]["warmth"],
+        aone_learning["profile"]["traits"]["warmth"],
         ren_learning["profile"]["traits"]["warmth"]
     );
 
@@ -735,7 +735,7 @@ fn emotion_momentum_decays_and_hysteresis_prevents_near_tie_flapping() {
 #[test]
 fn initiative_effects_are_scaled_by_each_characters_approved_profile_traits() {
     let mut runtime = SelfAwarenessRuntime::new();
-    let mut warm = profile("kira", "Kira");
+    let mut warm = profile("kira", "AOne");
     warm.baseline_traits.insert("warmth".into(), 0.9);
     let mut reserved = profile("ren", "Ren");
     reserved.baseline_traits.insert("warmth".into(), 0.1);

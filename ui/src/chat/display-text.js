@@ -4,8 +4,12 @@ const INTERNAL_EMOTION_PREFIX = /^\s*\[(?:emotion[=:]\s*)?(?:neutral|happy|excit
  * Remove the legacy model-only emotion prefix from assistant text.
  * It is presentation metadata, not part of the user's conversation.
  */
+// `[[at:X,Y]]` or `[[box:X1,Y1,X2,Y2]]` tells the island where on screen a reply points; it is never shown or spoken.
+// The second alternative hides a marker that is still streaming in.
+const SCREEN_POINT = /\s*(\[\[(?:at|box|px):[-\d\s,]*\]\]|\[\[(?:at?|bo?x?|px?)?:?[-\d\s,]*\]?$)/g;
+
 export function stripInternalEmotionPrefix(value) {
-  return typeof value === "string" ? value.replace(INTERNAL_EMOTION_PREFIX, "") : "";
+  return typeof value === "string" ? value.replace(INTERNAL_EMOTION_PREFIX, "").replace(SCREEN_POINT, "") : "";
 }
 
 const DISPLAY_VALUE_KEYS = Object.freeze([
@@ -39,34 +43,6 @@ function resolveDisplayText(value, locale, fallback, depth) {
 }
 
 /** Maps canonical mood.current data to presentation-safe values. */
-export function moodCardViewModel(payload, locale = "en") {
-  const source = payload && typeof payload === "object" && !Array.isArray(payload)
-    ? payload
-    : {};
-  // Tolerate the older emotion.current envelope without ever stringifying its state object.
-  const nestedState = source.state && typeof source.state === "object" && !Array.isArray(source.state)
-    ? source.state
-    : null;
-  const labelValue = source.label ?? source.mood ?? source.current_state
-    ?? (nestedState ? nestedState.active_emotion : source.state)
-    ?? source.active_emotion;
-  const label = toDisplayText(labelValue, locale, "—");
-  const behaviorValue = source.behavior ?? source.behaviour
-    ?? (nestedState ? strongestNamedValue(nestedState.behaviors) : null);
-  const behavior = toDisplayText(behaviorValue, locale, "");
-  const rawLevel = source.intensity ?? source.focus ?? source.focus_score ?? source.level;
-  const numericLevel = typeof rawLevel === "number" ? rawLevel
-    : typeof rawLevel === "string" && rawLevel.trim() ? Number(rawLevel) : Number.NaN;
-  const moodLevel = Number.isFinite(numericLevel)
-    ? Math.min(1, Math.max(0, numericLevel > 1 ? numericLevel / 100 : numericLevel))
-    : 0.5;
-
-  return {
-    moodName: behavior || label,
-    moodSub: behavior && label !== "—" && label !== behavior ? label : "",
-    moodLevel
-  };
-}
 
 function strongestNamedValue(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return "";

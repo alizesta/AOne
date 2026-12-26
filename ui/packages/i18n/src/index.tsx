@@ -4,13 +4,13 @@ export type Locale = "fa" | "en";
 export type FontScale = 100 | 110 | 125 | 150;
 const messages = {
   fa: {
-    appName: "کیرا", chat: "گفت‌وگو", memories: "حافظه", voice: "صدا", settings: "تنظیمات",
-    welcome: "خوش برگشتی", composerPlaceholder: "پیامت را برای کیرا بنویس...",
+    appName: "ای‌وان", chat: "گفت‌وگو", memories: "حافظه", voice: "صدا", settings: "تنظیمات",
+    welcome: "خوش برگشتی", composerPlaceholder: "پیامت را برای ای‌وان بنویس...",
     send: "ارسال", ready: "آماده‌به‌کار", mood: "حال‌وهوا", focus: "تمرکز"
   },
   en: {
-    appName: "Kira", chat: "Chat", memories: "Memories", voice: "Voice", settings: "Settings",
-    welcome: "Welcome back", composerPlaceholder: "Write a message to Kira...",
+    appName: "AOne", chat: "Chat", memories: "Memories", voice: "Voice", settings: "Settings",
+    welcome: "Welcome back", composerPlaceholder: "Write a message to AOne...",
     send: "Send", ready: "Ready", mood: "Mood", focus: "Focus"
   }
 } as const;
@@ -43,7 +43,7 @@ type I18nProviderProps = {
 
 export function I18nProvider({
   children,
-  initialLocale = "fa",
+  initialLocale = "en",
   highContrast: initialHighContrast,
   reduceTransparency: initialReduceTransparency,
   reduceMotion: initialReduceMotion,
@@ -62,15 +62,15 @@ export function I18nProvider({
 
   useEffect(() => {
     const root = document.documentElement;
-    const attributes = ["lang", "dir", "data-kira-contrast", "data-kira-reduce-transparency", "data-kira-reduce-motion"] as const;
+    const attributes = ["lang", "dir", "data-aone-contrast", "data-aone-reduce-transparency", "data-aone-reduce-motion"] as const;
     const previous = Object.fromEntries(attributes.map(name => [name, root.getAttribute(name)])) as Record<typeof attributes[number], string | null>;
     const previousFontSize = root.style.fontSize;
 
     root.lang = locale;
     root.dir = locale === "fa" ? "rtl" : "ltr";
-    root.setAttribute("data-kira-contrast", highContrast ? "high" : "normal");
-    root.setAttribute("data-kira-reduce-transparency", String(reduceTransparency));
-    root.setAttribute("data-kira-reduce-motion", String(reduceMotion));
+    root.setAttribute("data-aone-contrast", highContrast ? "high" : "normal");
+    root.setAttribute("data-aone-reduce-transparency", String(reduceTransparency));
+    root.setAttribute("data-aone-reduce-motion", String(reduceMotion));
     root.style.fontSize = `${fontScale}%`;
 
     return () => {
@@ -100,10 +100,10 @@ export function I18nProvider({
   }), [locale, direction, highContrast, reduceTransparency, reduceMotion, fontScale]);
 
   return <I18nContext.Provider value={value}>
-    <div lang={locale} dir={direction} data-kira-locale={locale}
-      data-kira-contrast={highContrast ? "high" : "normal"}
-      data-kira-reduce-transparency={String(reduceTransparency)}
-      data-kira-reduce-motion={String(reduceMotion)}>
+    <div lang={locale} dir={direction} data-aone-locale={locale}
+      data-aone-contrast={highContrast ? "high" : "normal"}
+      data-aone-reduce-transparency={String(reduceTransparency)}
+      data-aone-reduce-motion={String(reduceMotion)}>
       {children}
     </div>
   </I18nContext.Provider>;

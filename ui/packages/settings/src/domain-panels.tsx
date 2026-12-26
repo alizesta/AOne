@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   GlassButton, GlassField, GlassPanel, GlassSelect, GlassSwitch
-} from "@kira/glass";
+} from "@aone/glass";
 import type { SettingGroup } from "./index";
 import type { DomainCommand, SettingsDomainClient } from "./domain-client";
 import { normalizeVisionState } from "./vision-state.js";
-import { ensureGeminiLiveSession, isGeminiLiveReady } from "./gemini-live-session.js";
+import { ensureGeminiLiveSession } from "./gemini-live-session.js";
 import { mcpRuntimeDescription } from "./mcp-state.js";
 import { KeysPanel } from "./KeysPanel";
-import { activateCharacter } from "./activate-character.js";
+import { HelpPanel } from "./HelpPanel";
 import { createLatestLoad } from "./latest-load.js";
 
 type Dict = Record<string, unknown>;
@@ -19,16 +19,8 @@ interface DomainPanelProps {
   characterId?: string;
   values: Dict;
   fa: boolean;
-  onCharacterChange?: (characterId: string) => void;
 }
 
-interface CharacterProfile {
-  id: string;
-  name: string;
-  description?: string;
-  prompt?: string;
-  [key: string]: unknown;
-}
 
 const text = (value: unknown, fallback = ""): string =>
   typeof value === "string" ? value : fallback;
@@ -39,221 +31,6 @@ const asRecord = (value: unknown): Dict =>
 
 function errorMessage(error: unknown, fa: boolean): string {
   return error instanceof Error ? error.message : fa ? "درخواست ناموفق بود." : "Request failed.";
-}
-
-function TextArea({
-  value, label, disabled, rows = 3, onChange
-}: {
-  value: string; label: string; disabled?: boolean; rows?: number;
-  onChange: (value: string) => void;
-}) {
-  return <label className="kira-domain-field">
-    <span>{label}</span>
-    <textarea rows={rows} value={value} disabled={disabled}
-      onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onChange(event.target.value)} />
-  </label>;
-}
-
-function CharacterProfilesPanel({
-  client, characterId, fa, onCharacterChange
-}: Omit<DomainPanelProps, "group" | "values">) {
-  const [profiles, setProfiles] = useState<CharacterProfile[]>([]);
-  const [selectedId, setSelectedId] = useState(characterId || "kira");
-  const [draft, setDraft] = useState({ name: "", description: "", prompt: "" });
-  const [createDraft, setCreateDraft] = useState({ name: "", description: "", prompt: "" });
-  const [creating, setCreating] = useState(false);
-  const [deletePending, setDeletePending] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
-  const current = profiles.find(profile => profile.id === selectedId);
-  const locked = selectedId === "kira";
-
-  useEffect(() => setSelectedId(characterId || "kira"), [characterId]);
-
-  const load = useCallback(async () => {
-    const payload = await client.call("character.list");
-    const snapshot = asRecord(payload);
-    const source = Array.isArray(payload)
-      ? payload
-      : Array.isArray(snapshot.characters)
-        ? snapshot.characters
-        : Object.entries(snapshot).map(([id, value]) => ({ id, ...asRecord(value) }));
-    const normalized = source.flatMap(item => {
-      const row = asRecord(item);
-      const id = text(row.id);
-      if (!id) return [];
-      return [{
-        ...row,
-        id,
-        name: text(row.name, id),
-        description: text(row.description),
-        prompt: text(row.prompt, text(row.system_prompt))
-      } as CharacterProfile];
-    });
-    setProfiles(normalized);
-  }, [client]);
-
-  useEffect(() => {
-    let active = true;
-    void load().catch(error => { if (active) setStatus(errorMessage(error, fa)); });
-    return () => { active = false; };
-  }, [load, fa]);
-
-  useEffect(() => {
-    if (!current) return;
-    setDraft({
-      name: current.name,
-      description: text(current.description),
-      prompt: text(current.prompt)
-    });
-    setDeletePending(false);
-  }, [current]);
-
-  const save = async () => {
-    if (!draft.name.trim() || !current) return;
-    setBusy(true);
-    setStatus("");
-    try {
-      const result = await client.call("character.update", {
-        character_id: selectedId,
-        name: draft.name.trim(),
-        description: draft.description,
-        prompt: draft.prompt
-      });
-      if (result === false || asRecord(result).success === false) throw new Error(fa ? "Core ذخیره پروفایل را نپذیرفت." : "Core rejected the profile update.");
-      await load();
-      setStatus(fa ? "پروفایل ذخیره شد." : "Profile saved.");
-    } catch (error) {
-      setStatus(errorMessage(error, fa));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const activate = async () => {
-    setBusy(true);
-    setStatus("");
-    try {
-      const { secondaryError } = await activateCharacter(
-        (command, payload) => client.call(command, payload), selectedId,
-        fa ? "تغییر شخصیت فعال تأیید نشد." : "Core did not confirm the active character change.");
-      onCharacterChange?.(selectedId);
-      setStatus(secondaryError
-        ? `${fa ? "شخصیت فعال تغییر کرد، اما آماده‌سازی احساسات ناموفق بود: " : "Active character changed, but emotion setup failed: "}${errorMessage(secondaryError, fa)}`
-        : (fa ? "شخصیت فعال تغییر کرد." : "Active character changed."));
-    } catch (error) {
-      setStatus(errorMessage(error, fa));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const create = async () => {
-    if (!createDraft.name.trim()) return;
-    setBusy(true);
-    setStatus("");
-    try {
-      const created = asRecord(await client.call("character.create", {
-        name: createDraft.name.trim(),
-        description: createDraft.description,
-        prompt: createDraft.prompt
-      }));
-      await load();
-      const id = text(created.id, text(created.character_id));
-      if (id) {
-        setSelectedId(id);
-        onCharacterChange?.(id);
-      }
-      setCreateDraft({ name: "", description: "", prompt: "" });
-      setCreating(false);
-      setStatus(fa ? "شخصیت ساخته شد." : "Character created.");
-    } catch (error) {
-      setStatus(errorMessage(error, fa));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = async () => {
-    setBusy(true);
-    setStatus("");
-    try {
-      const deleted = await client.call("character.delete", { character_id: selectedId });
-      if (deleted === false || asRecord(deleted).deleted === false || asRecord(deleted).success === false) {
-        throw new Error(fa ? "حذف شخصیت از هسته تأیید نشد." : "Core did not confirm character deletion.");
-      }
-      await load();
-      setSelectedId("kira");
-      onCharacterChange?.("kira");
-      setDeletePending(false);
-      setStatus(fa ? "شخصیت حذف شد." : "Character deleted.");
-    } catch (error) {
-      setStatus(errorMessage(error, fa));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const options = useMemo(
-    () => profiles.map(profile => ({ value: profile.id, label: profile.name + " · " + profile.id })),
-    [profiles]
-  );
-
-  return <GlassPanel className="kira-domain-panel">
-    <div className="kira-domain-heading">
-      <div>
-        <h3>{fa ? "مدیریت پروفایل شخصیت‌ها" : "Character profiles"}</h3>
-        <p>{fa ? "پروفایل هر شخصیت جدا نگه داشته می‌شود؛ تنظیمات وابسته به شخصیت با انتخاب فعال همگام می‌شوند." : "Each profile stays independent; character-scoped settings follow the active selection."}</p>
-      </div>
-      <GlassButton disabled={busy} onClick={() => setCreating(value => !value)}>
-        {creating ? (fa ? "لغو ساخت" : "Cancel") : (fa ? "شخصیت جدید" : "New character")}
-      </GlassButton>
-    </div>
-    {profiles.length > 0 && <GlassSelect
-      label={fa ? "انتخاب پروفایل" : "Select profile"}
-      value={selectedId} options={options} disabled={busy}
-      onChange={next => { setSelectedId(next); setDeletePending(false); }}
-    />}
-    {current && <>
-      <div className="kira-domain-form">
-        <GlassField aria-label={fa ? "نام شخصیت" : "Character name"} value={draft.name}
-          disabled={busy || locked}
-          onChange={(event: ChangeEvent<HTMLInputElement>) => setDraft(value => ({ ...value, name: event.target.value }))} />
-        <TextArea label={fa ? "توضیحات" : "Description"} value={draft.description} disabled={busy || locked}
-          onChange={value => setDraft(currentDraft => ({ ...currentDraft, description: value }))} />
-        <TextArea label={fa ? "دستورالعمل شخصیت" : "Character prompt"} value={draft.prompt}
-          rows={5} disabled={busy || locked}
-          onChange={value => setDraft(currentDraft => ({ ...currentDraft, prompt: value }))} />
-      </div>
-      {locked && <p className="kira-domain-hint">{fa ? "هویت اصلی کیرا توسط هسته محافظت می‌شود." : "Kira's core identity is protected by the Core."}</p>}
-      <div className="kira-domain-actions">
-        <GlassButton disabled={busy || locked || !draft.name.trim()} onClick={() => void save()}>
-          {fa ? "ذخیره پروفایل" : "Save profile"}
-        </GlassButton>
-        <GlassButton disabled={busy} onClick={() => void activate()}>
-          {fa ? "فعال‌کردن شخصیت" : "Set active"}
-        </GlassButton>
-        {!locked && (deletePending
-          ? <><GlassButton disabled={busy} onClick={() => void remove()}>{fa ? "تأیید حذف" : "Confirm delete"}</GlassButton>
-              <GlassButton disabled={busy} onClick={() => setDeletePending(false)}>{fa ? "انصراف" : "Keep"}</GlassButton></>
-          : <GlassButton disabled={busy} onClick={() => setDeletePending(true)}>{fa ? "حذف..." : "Delete…"}</GlassButton>)}
-      </div>
-    </>}
-    {creating && <div className="kira-domain-create">
-      <h4>{fa ? "پروفایل تازه" : "New profile"}</h4>
-      <GlassField aria-label={fa ? "نام شخصیت جدید" : "New character name"}
-        value={createDraft.name} disabled={busy}
-        onChange={(event: ChangeEvent<HTMLInputElement>) => setCreateDraft(value => ({ ...value, name: event.target.value }))} />
-      <TextArea label={fa ? "توضیحات" : "Description"} value={createDraft.description} disabled={busy}
-        onChange={value => setCreateDraft(currentDraft => ({ ...currentDraft, description: value }))} />
-      <TextArea label={fa ? "دستورالعمل" : "Prompt"} value={createDraft.prompt} disabled={busy} rows={5}
-        onChange={value => setCreateDraft(currentDraft => ({ ...currentDraft, prompt: value }))} />
-      <GlassButton disabled={busy || !createDraft.name.trim()} onClick={() => void create()}>
-        {fa ? "ساخت شخصیت" : "Create character"}
-      </GlassButton>
-    </div>}
-    {status && <p className="kira-domain-status" role="status">{status}</p>}
-  </GlassPanel>;
 }
 
 function SkillsPanel({
@@ -315,8 +92,8 @@ function SkillsPanel({
     finally { setBusy(false); }
   };
 
-  return <GlassPanel className="kira-domain-panel">
-    <div className="kira-domain-heading">
+  return <GlassPanel className="aone-domain-panel">
+    <div className="aone-domain-heading">
       <div>
         <h3>{fa ? "کتابخانه مهارت‌ها" : "Skills library"}</h3>
         <p>{fa ? "فعال‌سازی هر مهارت برای شخصیت انتخاب‌شده مستقل است. حذف، مهارت را از کتابخانه مشترک پاک می‌کند." : "Enablement is per character. Uninstall removes the skill from the shared library."}</p>
@@ -326,10 +103,10 @@ function SkillsPanel({
     {skills.map(item => {
       const id = text(item.skill_id, text(item.id));
       const name = text(item.name, id);
-      return <article className="kira-domain-skill" key={id}>
+      return <article className="aone-domain-skill" key={id}>
         <div><strong>{name}</strong><small>{id}{text(item.version) ? " · v" + text(item.version) : ""}</small>
           {text(item.description) && <p>{text(item.description)}</p>}</div>
-        <div className="kira-domain-skill__actions">
+        <div className="aone-domain-skill__actions">
           <GlassSwitch checked={Boolean(enabled[id])} disabled={busy}
             label={fa ? "فعال برای این شخصیت" : "Enabled for this character"}
             onChange={value => void toggle(id, value)} />
@@ -341,83 +118,7 @@ function SkillsPanel({
       </article>;
     })}
     {skills.length === 0 && <p>{fa ? "مهارتی در کتابخانه پیدا نشد." : "No installed skills were found."}</p>}
-    {status && <p className="kira-domain-status" role="status">{status}</p>}
-  </GlassPanel>;
-}
-
-function NewsPanel({
-  client, characterId, fa
-}: Pick<DomainPanelProps, "client" | "characterId" | "fa">) {
-  const [posts, setPosts] = useState<Dict[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
-  const currentCharacter = characterId || "kira";
-  const loadGate = useRef(createLatestLoad()).current;
-
-  const load = useCallback(async () => {
-    const isCurrent = loadGate.begin();
-    if (!["kira", "ren", "mika"].includes(currentCharacter)) {
-      setPosts([]);
-      setStatus(fa
-        ? "فید خبر فعلاً فقط برای کیرا، رن و میکا فعال است."
-        : "News feeds are currently available only for Kira, Ren and Mika.");
-      return;
-    }
-    const payload = await client.call("news.list", { character_id: currentCharacter, limit: 30 });
-    if (!isCurrent()) return;
-    const source = Array.isArray(payload) ? payload
-      : Array.isArray(asRecord(payload).posts) ? asRecord(payload).posts as unknown[]
-      : Array.isArray(asRecord(payload).items) ? asRecord(payload).items as unknown[] : [];
-    setPosts(source.map(asRecord));
-  }, [client, currentCharacter, loadGate]);
-
-  useEffect(() => {
-    let active = true;
-    void load().catch(error => { if (active) setStatus(errorMessage(error, fa)); });
-    return () => { active = false; loadGate.cancel(); };
-  }, [load, fa]);
-
-  const refresh = async () => {
-    if (!["kira", "ren", "mika"].includes(currentCharacter)) {
-      setStatus(fa
-        ? "برای این پروفایل، فید خبری تعریف نشده است."
-        : "No news feed is configured for this profile.");
-      return;
-    }
-    setBusy(true);
-    setStatus("");
-    try {
-      const result = await client.call("news.refresh", { character_id: currentCharacter });
-      if (result === false || asRecord(result).success === false) throw new Error(fa ? "درخواست به‌روزرسانی خبرها رد شد." : "Core rejected the news refresh request.");
-      await load();
-      setStatus(fa ? "درخواست به‌روزرسانی خبرها ارسال شد." : "News refresh was requested.");
-    } catch (error) { setStatus(errorMessage(error, fa)); }
-    finally { setBusy(false); }
-  };
-
-  return <GlassPanel className="kira-domain-panel">
-    <div className="kira-domain-heading">
-      <div>
-        <h3>{fa ? "فید خبری شخصیت" : "Character news feed"}</h3>
-        <p>{fa ? "نمایش خبرهای ذخیره‌شده و به‌روزرسانی فقط با درخواست صریح انجام می‌شود." : "Displays saved feed items. Refresh is always an explicit user action."}</p>
-      </div>
-      <GlassButton disabled={busy} onClick={() => void refresh()}>{fa ? "به‌روزرسانی خبرها" : "Refresh news"}</GlassButton>
-    </div>
-    <div className="kira-domain-news-list">
-      {posts.map((post, index) => {
-        const title = text(post.title, text(post.headline, text(post.name, fa ? "بدون عنوان" : "Untitled")));
-        const summary = text(post.summary, text(post.caption, text(post.description, text(post.content))));
-        const source = text(post.source, text(post.publisher));
-        const date = text(post.published_at, text(post.created_at));
-        return <article className="kira-domain-news" key={text(post.id, title + "-" + index)}>
-          <strong>{title}</strong>
-          {summary && <p>{summary}</p>}
-          <small>{[source, date].filter(Boolean).join(" · ")}</small>
-        </article>;
-      })}
-      {posts.length === 0 && <p>{fa ? "هنوز خبری برای این شخصیت ثبت نشده است." : "No saved news items for this character."}</p>}
-    </div>
-    {status && <p className="kira-domain-status" role="status">{status}</p>}
+    {status && <p className="aone-domain-status" role="status">{status}</p>}
   </GlassPanel>;
 }
 
@@ -425,51 +126,16 @@ function VisionPanel({ client, fa }: Pick<DomainPanelProps, "client" | "fa">) {
   const [state, setState] = useState<Dict | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-  const [intervalDraft, setIntervalDraft] = useState("5");
-  const [framesDraft, setFramesDraft] = useState("6");
   const [allowKind, setAllowKind] = useState("exe");
   const [allowValue, setAllowValue] = useState("");
-  const [consent, setConsent] = useState(false);
   const [liveConsent, setLiveConsent] = useState(false);
-  const [audio, setAudio] = useState<Dict>({ running: false, peak: 0 });
-  const audioPollInFlight = useRef(false);
   const livePollInFlight = useRef(false);
-
-  // Poll only while loopback runs. A slow IPC response must never overlap
-  // the next tick, and a response after deactivation must not mutate view state.
-  useEffect(() => {
-    if (audio.running !== true) return;
-    let active = true;
-    const timer = window.setInterval(() => {
-      if (audioPollInFlight.current) return;
-      audioPollInFlight.current = true;
-      void Promise.resolve()
-        .then(() => client.call("game_audio.level"))
-        .then(level => { if (active) setAudio(asRecord(level)); })
-        .catch(() => { if (active) setAudio({ running: false, peak: 0 }); })
-        .finally(() => { audioPollInFlight.current = false; });
-    }, 250);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [client, audio.running]);
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setStatus("");
     try { await action(); } catch (error) { setStatus(errorMessage(error, fa)); } finally { setBusy(false); }
   };
-  const startAudio = () => run(async () => {
-    await client.call("game_audio.start", { user_confirmed: true });
-    setAudio({ running: true, peak: 0 });
-    setStatus(fa ? "اندازه‌گیری صدای بازی شروع شد." : "Game audio metering started.");
-  });
-  const stopAudio = () => run(async () => {
-    await client.call("game_audio.stop");
-    setAudio({ running: false, peak: 0 });
-    setStatus(fa ? "اندازه‌گیری صدای بازی متوقف شد." : "Game audio metering stopped.");
-  });
   const refresh = useCallback(async () => {
     setStatus("");
     const snapshot = asRecord(await client.call("vision.get_state"));
@@ -496,8 +162,6 @@ function VisionPanel({ client, fa }: Pick<DomainPanelProps, "client" | "fa">) {
       game_mode_available: gameMode.allowed === true
     };
     setState(resolved);
-    setIntervalDraft(String(resolved.interval_seconds ?? 5));
-    setFramesDraft(String(resolved.frames_per_minute ?? 6));
   }, [client]);
 
   useEffect(() => { void refresh().catch(error => setStatus(errorMessage(error, fa))); }, [refresh]);
@@ -565,15 +229,6 @@ function VisionPanel({ client, fa }: Pick<DomainPanelProps, "client" | "fa">) {
   };
 
   const monitors = Array.isArray(state?.monitors) ? state.monitors.map(asRecord) : [];
-  const permissions = asRecord(state?.permissions);
-  const voiceStatus = asRecord(state?.voice_status);
-  const voiceStatusLabel = isGeminiLiveReady(voiceStatus)
-    ? (fa ? "فعال" : "Active")
-    : voiceStatus.opening === true
-      ? (fa ? "در حال اتصال" : "Connecting")
-      : voiceStatus.active_route === "local"
-        ? (fa ? "نشست محلی فعال است" : "Local session active")
-        : (fa ? "متوقف" : "Stopped");
   const monitorOptions = [
     { value: "", label: fa ? "انتخاب خودکار" : "Automatic" },
     ...monitors.map(monitor => ({
@@ -581,27 +236,6 @@ function VisionPanel({ client, fa }: Pick<DomainPanelProps, "client" | "fa">) {
       label: String(monitor.name || monitor.id || "Monitor") + (monitor.primary === true ? (fa ? " · اصلی" : " · Primary") : "")
     })).filter(option => option.value)
   ];
-  const profileOptions = [
-    { value: "competitive_safe", label: fa ? "ایمن رقابتی" : "Competitive safe" },
-    { value: "story", label: fa ? "داستانی" : "Story" }
-  ];
-  const modeOptions = [
-    { value: "economic", label: fa ? "اقتصادی · بار پردازشی کمتر" : "Economic · lower processing load" },
-    { value: "smart", label: fa ? "هوشمند · متعادل" : "Smart · balanced" },
-    { value: "fast", label: fa ? "سریع · کمترین تأخیر" : "Fast · lowest latency" }
-  ];
-
-  const saveBudget = () => {
-    const interval = Number(intervalDraft);
-    const frames = Number(framesDraft);
-    if (!Number.isFinite(interval) || interval < 1 || interval > 60 ||
-        !Number.isInteger(frames) || frames < 1 || frames > 60) {
-      setStatus(fa ? "مقادیر Frame Budget معتبر نیستند." : "Frame budget values are invalid.");
-      return;
-    }
-    void apply("vision.set_budget", { interval_seconds: interval, frames_per_minute: frames },
-      fa ? "محدودیت پردازش Vision ذخیره شد." : "Vision frame budget saved.");
-  };
 
   const addAllowRule = () => {
     if (!allowValue.trim()) return;
@@ -670,58 +304,23 @@ function VisionPanel({ client, fa }: Pick<DomainPanelProps, "client" | "fa">) {
       fa ? "اشتراک تصویر متوقف شد." : "Screen sharing stopped.");
   };
 
-  if (!state) return <GlassPanel className="kira-domain-panel">
-    <div className="kira-domain-heading">
+  if (!state) return <GlassPanel className="aone-domain-panel">
+    <div className="aone-domain-heading">
       <h3>{fa ? "کنترل‌های Eye و Vision" : "Eye & Vision controls"}</h3>
       <GlassButton disabled={busy} onClick={() => void refresh()}>{fa ? "بارگذاری" : "Load"}</GlassButton>
     </div>
-    {status && <p className="kira-domain-status" role="status">{status}</p>}
+    {status && <p className="aone-domain-status" role="status">{status}</p>}
   </GlassPanel>;
 
-  return <GlassPanel className="kira-domain-panel">
-    <div className="kira-domain-heading">
+  return <GlassPanel className="aone-domain-panel">
+    <div className="aone-domain-heading">
       <div><h3>{fa ? "کنترل‌های Eye و Vision" : "Eye & Vision controls"}</h3>
         <p>{fa ? "این بخش تنظیمات Eye Mode و حریم خصوصی را ذخیره می‌کند. تصویربرداری تک‌فریم فقط با فعال‌بودن Eye Mode و سرویس Host انجام می‌شود؛ Game Mode تا تعیین مالک و سیاست مجوز غیرفعال می‌ماند." : "This panel saves Eye Mode and privacy preferences. One-shot capture requires Eye Mode and the Host capture service; Game Mode stays disabled until an owner permission policy exists."}</p>
       </div>
-      <GlassButton disabled={busy} onClick={() => void refresh()}>{fa ? "بازخوانی وضعیت" : "Refresh status"}</GlassButton>
     </div>
-    <div className="kira-domain-two-col">
-      <div className="kira-domain-stat">
-        <small>{fa ? "وضعیت Eye Mode" : "Eye Mode"}</small>
-        <strong>{state.eye_mode_enabled === true ? (state.capture_available === false ? (fa ? "تنظیم‌شده · Capture ناموجود" : "Configured · capture unavailable") : (fa ? "فعال" : "Enabled")) : (fa ? "خاموش" : "Off")}</strong>
-      </div>
-      <div className="kira-domain-stat">
-        <small>{fa ? "مجوز Vision Capture" : "Vision capture permission"}</small>
-        <strong>{permissions.vision_capture === true ? (fa ? "مجاز" : "Allowed") : permissions.vision_capture === false ? (fa ? "محدود" : "Restricted") : (fa ? "نامشخص" : "Unavailable")}</strong>
-      </div>
-      <div className="kira-domain-stat">
-        <small>{fa ? "Game Audio" : "Game Audio"}</small>
-        <strong>{state.game_audio_active === true ? (fa ? "در حال اجرا" : "Running") : permissions.game_audio_loopback === true ? (fa ? "مجاز، غیرفعال" : "Allowed, idle") : permissions.game_audio_loopback === false ? (fa ? "غیرفعال طبق سیاست Game Mode" : "Disabled by Game Mode policy") : (fa ? "نامشخص" : "Unavailable")}</strong>
-      </div>
-      <div className="kira-domain-stat">
-        <small>{fa ? "سرویس دریافت تصویر" : "Capture service"}</small>
-        <strong>{state.capture_available === true ? (fa ? "در دسترس" : "Available") : (fa ? "در دسترس نیست" : "Unavailable")}</strong>
-      </div>
-      <div className="kira-domain-stat">
-        <small>{fa ? "نشست Gemini Live" : "Gemini Live session"}</small>
-        <strong>{voiceStatusLabel}</strong>
-        {typeof (voiceStatus.last_error_detail || voiceStatus.last_error_message) === "string" &&
-          String(voiceStatus.last_error_detail || voiceStatus.last_error_message).length > 0 &&
-          !isGeminiLiveReady(voiceStatus) &&
-          <small>{String(voiceStatus.last_error_detail || voiceStatus.last_error_message)}</small>}
-      </div>
-      <div className="kira-domain-stat">
-        <small>Game Mode</small>
-        <strong>{state.game_mode_available === true ? (fa ? "در دسترس" : "Available") : (fa ? "در دسترس نیست" : "Unavailable")}</strong>
-      </div>
-    </div>
-    <GlassSwitch checked={state.eye_mode_enabled === true} disabled={busy}
-      label={fa ? "فعال‌سازی Eye Mode" : "Enable Eye Mode"}
-      onChange={enabled => void apply("vision.set_eye_enabled", { enabled, user_confirmed: true },
-        enabled ? (fa ? "Eye Mode فعال شد." : "Eye Mode enabled.") : (fa ? "Eye Mode خاموش شد." : "Eye Mode disabled."))} />
-    <div className="kira-domain-form">
+    <div className="aone-domain-form">
       <h4>{fa ? "اشتراک زندهٔ صفحه با Gemini Live" : "Live screen sharing to Gemini Live"}</h4>
-      <p className="kira-domain-hint">{fa
+      <p className="aone-domain-hint">{fa
         ? "فقط پنجرهٔ فعال و تأییدشده با نرخ محدود ارسال می‌شود. رمزها و پنجره‌های مسدودشده وارد جریان نمی‌شوند. با توقف Voice یا خاموش‌شدن Eye Mode ارسال خودکار قطع می‌شود."
         : "Only the verified foreground window is sent at a bounded rate. Blocked/private windows are excluded. Sharing stops automatically when Gemini Live or Eye Mode stops."}</p>
       <GlassSwitch checked={liveConsent} disabled={busy || state.eye_mode_enabled !== true || state.capture_available !== true}
@@ -729,290 +328,40 @@ function VisionPanel({ client, fa }: Pick<DomainPanelProps, "client" | "fa">) {
            ? "تأیید می‌کنم میکروفن و فریم‌های صفحه در نشست Gemini Live به Google ارسال شوند."
            : "I consent to sending microphone audio and screen frames to Google through Gemini Live."}
         onChange={setLiveConsent} />
-      <div className="kira-domain-actions">
+      <div className="aone-domain-actions">
         <GlassButton disabled={busy || !liveConsent || state.live_streaming === true || state.eye_mode_enabled !== true || state.capture_available !== true}
           onClick={startLiveVision}>{fa ? "شروع اشتراک صفحه" : "Start screen sharing"}</GlassButton>
         <GlassButton disabled={busy || state.live_streaming !== true}
           onClick={stopLiveVision}>{fa ? "توقف اشتراک" : "Stop sharing"}</GlassButton>
       </div>
       {typeof state.live_error === "string" && state.live_error.length > 0 &&
-        <p className="kira-domain-hint" role="status">{state.live_error}</p>}
+        <p className="aone-domain-hint" role="status">{state.live_error}</p>}
     </div>
-    <div className="kira-domain-two-col">
-      <label className="kira-domain-field">
-        <span>{fa ? "پروفایل Eye Mode" : "Eye Mode profile"}</span>
-        <GlassSelect label={fa ? "پروفایل Eye Mode" : "Eye Mode profile"} value={String(state.profile || "competitive_safe")} options={profileOptions} disabled={busy}
-          onChange={profile => void apply("vision.set_profile", { profile }, fa ? "پروفایل Eye Mode ذخیره شد." : "Eye Mode profile saved.")} />
-      </label>
-      <label className="kira-domain-field">
-        <span>{fa ? "حالت پردازش Vision" : "Vision processing mode"}</span>
-        <GlassSelect label={fa ? "حالت پردازش Vision" : "Vision processing mode"} value={String(state.vision_mode || "smart")} options={modeOptions} disabled={busy || state.capture_available !== true || permissions.vision_capture !== true}
-          onChange={mode => void apply("vision.set_mode", { mode }, fa ? "حالت پردازش Vision ذخیره شد." : "Vision processing mode saved.")} />
-      </label>
-      <label className="kira-domain-field">
+    <div className="aone-domain-two-col">
+      <label className="aone-domain-field">
         <span>{fa ? "مانیتور" : "Monitor"}</span>
         <GlassSelect label={fa ? "مانیتور" : "Monitor"} value={String(state.monitor_id || "")} options={monitorOptions} disabled={busy}
           onChange={monitor_id => void apply("vision.set_monitor", { monitor_id }, fa ? "مانیتور انتخاب شد." : "Monitor selected.")} />
       </label>
     </div>
-    <div className="kira-domain-two-col">
-      <label className="kira-domain-field">
-        <span>{fa ? "حداقل فاصله فریم (ثانیه)" : "Minimum frame interval (seconds)"}</span>
-        <GlassField type="number" min="1" max="60" step="1" value={intervalDraft} disabled={busy}
-          onChange={event => setIntervalDraft(event.target.value)} />
-      </label>
-      <label className="kira-domain-field">
-        <span>{fa ? "حداکثر فریم در دقیقه" : "Maximum frames per minute"}</span>
-        <GlassField type="number" min="1" max="60" step="1" value={framesDraft} disabled={busy}
-          onChange={event => setFramesDraft(event.target.value)} />
-      </label>
-    </div>
-    <div className="kira-domain-form">
-      <h4>Game Mode</h4>
-      <p className="kira-domain-hint">{fa ? "Game Mode فعلاً فقط وضعیت را نمایش می‌دهد. تا زمانی که مالک و سیاست مجوز مستقل تعریف نشده، دریافت تصویر، OCR، توضیح زنده و Loopback صدا مسدود است." : "Game Mode is status-only for now. Capture, OCR, live commentary and audio loopback stay blocked until a dedicated owner and permission policy are defined."}</p>
-      <div className="kira-domain-two-col">
-        <div className="kira-domain-stat"><small>{fa ? "وضعیت Game Mode" : "Game Mode status"}</small>
-          <strong>{permissions.allowed === true ? (fa ? "مجاز" : "Allowed") : (fa ? "غیرفعال" : "Disabled")}</strong></div>
-        <div className="kira-domain-stat"><small>{fa ? "سطح صدای بازی" : "Game audio level"}</small>
-          <strong>{audio.running === true ? Math.round(Number(audio.peak || 0) * 100) + "%" : (fa ? "غیرفعال" : "Disabled")}</strong></div>
-      </div>
-      {permissions.game_audio_loopback === true ? <>
-        <GlassSwitch checked={consent} disabled={busy} label={fa ? "تأیید می‌کنم؛ اندازه‌گیری صدای بازی مجاز است" : "I confirm: allow game audio metering"}
-          onChange={setConsent} />
-        <div className="kira-domain-actions">
-          <GlassButton disabled={busy || !consent || audio.running === true} onClick={() => void startAudio()}>{fa ? "شروع اندازه‌گیری صدای بازی" : "Start game audio meter"}</GlassButton>
-          <GlassButton disabled={busy || audio.running !== true} onClick={() => void stopAudio()}>{fa ? "توقف اندازه‌گیری صدا" : "Stop game audio meter"}</GlassButton>
-        </div>
-      </> : <p className="kira-domain-hint">{fa ? "اندازه‌گیری صدای بازی تا فعال‌شدن مجوز Game Mode در دسترس نیست." : "Game audio metering is unavailable while Game Mode permissions are denied."}</p>}
-    </div>
-    <div className="kira-domain-actions">
-      <GlassButton disabled={busy} onClick={saveBudget}>{fa ? "ذخیره Frame Budget" : "Save frame budget"}</GlassButton>
-    </div>
-    <div className="kira-domain-two-col">
-      <label className="kira-domain-field">
+    <div className="aone-domain-two-col">
+      <label className="aone-domain-field">
         <span>{fa ? "نوع قانون مجازسازی" : "Allow rule type"}</span>
         <GlassSelect label={fa ? "نوع قانون مجازسازی" : "Allow rule type"} value={allowKind} options={[
           { value: "exe", label: "Executable" }, { value: "title", label: fa ? "عنوان پنجره" : "Window title" },
           { value: "path", label: fa ? "مسیر" : "Path" }
         ]} disabled={busy} onChange={setAllowKind} />
       </label>
-      <label className="kira-domain-field">
+      <label className="aone-domain-field">
         <span>{fa ? "مقدار قانون" : "Allow rule value"}</span>
         <GlassField value={allowValue} disabled={busy} dir={allowKind === "path" || allowKind === "exe" ? "ltr" : "auto"} onChange={event => setAllowValue(event.target.value)}
           placeholder={fa ? "نام برنامه، عنوان یا مسیر دقیق" : "Executable, title or exact path"} />
       </label>
     </div>
-    <div className="kira-domain-actions">
+    <div className="aone-domain-actions">
       <GlassButton disabled={busy || !allowValue.trim()} onClick={addAllowRule}>{fa ? "افزودن قانون" : "Add allow rule"}</GlassButton>
     </div>
-    {status && <p className="kira-domain-status" role="status">{status}</p>}
-  </GlassPanel>;
-}
-
-function HelpDiagnosticsPanel({
-  client, fa
-}: Pick<DomainPanelProps, "client" | "fa">) {
-  const [snapshot, setSnapshot] = useState<unknown>(null);
-  const [telemetrySnapshot, setTelemetrySnapshot] = useState<unknown>(null);
-  const [mcpSnapshot, setMcpSnapshot] = useState<unknown>(null);
-  const [consoleSnapshot, setConsoleSnapshot] = useState<unknown>(null);
-  const [consoleQuery, setConsoleQuery] = useState("");
-  const [consoleLevel, setConsoleLevel] = useState("all");
-  const [busy, setBusy] = useState(false);
-  const [flushBusy, setFlushBusy] = useState(false);
-  const [consoleBusy, setConsoleBusy] = useState(false);
-  const [status, setStatus] = useState("");
-
-  const flushTelemetry = async () => {
-    setFlushBusy(true);
-    setStatus("");
-    try {
-      const result = asRecord(await client.call("telemetry.flush"));
-      setTelemetrySnapshot(result);
-      setStatus(result.flushed === true
-        ? (fa ? "صف تله‌متری با موفقیت تخلیه شد." : "Telemetry queue flushed successfully.")
-        : (fa ? "مهلت تخلیه صف تمام شد؛ شمارنده‌ها به‌روز شدند." : "Flush deadline elapsed; counters were refreshed."));
-    } catch (error) { setStatus(errorMessage(error, fa)); }
-    finally { setFlushBusy(false); }
-  };
-
-  const refreshConsole = async () => {
-    setConsoleBusy(true);
-    setStatus("");
-    try {
-      setConsoleSnapshot(await client.call("console.snapshot", {
-        limit: 500, query: consoleQuery, level: consoleLevel
-      }));
-    } catch (error) { setStatus(errorMessage(error, fa)); }
-    finally { setConsoleBusy(false); }
-  };
-
-  const refresh = async () => {
-    setBusy(true);
-    setStatus("");
-    const [diagnostics, telemetry, mcp, consoleResult] = await Promise.allSettled([
-      client.call("diagnostics.snapshot"),
-      client.call("telemetry.status"),
-      client.call("mcp.list"),
-      client.call("console.snapshot", { limit: 500, query: consoleQuery, level: consoleLevel })
-    ]);
-    if (diagnostics.status === "fulfilled") setSnapshot(diagnostics.value);
-    if (telemetry.status === "fulfilled") setTelemetrySnapshot(telemetry.value);
-    if (mcp.status === "fulfilled") setMcpSnapshot(mcp.value);
-    if (consoleResult.status === "fulfilled") setConsoleSnapshot(consoleResult.value);
-    const failures = [diagnostics, telemetry, mcp, consoleResult].filter(result => result.status === "rejected");
-    if (failures.length) {
-      const first = failures[0];
-      setStatus(first.status === "rejected" ? errorMessage(first.reason, fa) : "");
-    } else {
-      setStatus(fa ? "اطلاعات عیب‌یابی، تله‌متری، Supervisor، MCP و لاگ‌ها بارگذاری شد." : "Diagnostics, telemetry, Supervisor health, MCP registry and console logs loaded.");
-    }
-    setBusy(false);
-  };
-
-  const consoleData = asRecord(consoleSnapshot);
-  const consoleEntries = Array.isArray(consoleData.entries) ? consoleData.entries : [];
-  const consoleLines = Array.isArray(consoleData.lines)
-    ? consoleData.lines.map(line => String(line))
-    : consoleEntries.map(entry => {
-      if (typeof entry === "string") return entry;
-      const row = asRecord(entry);
-      const parts = [row.timestamp, row.level, row.message || row.text || row.event]
-        .filter(value => value !== undefined && value !== null && String(value).length > 0);
-      return parts.length ? parts.map(String).join(" ") : JSON.stringify(entry);
-    });
-  const consoleAvailable = Number(consoleData.available ?? consoleEntries.length);
-  const consoleTotal = Number(consoleData.total ?? consoleLines.length);
-  const consoleIssues = Array.isArray(consoleData.issues) ? consoleData.issues : [];
-  const consoleIssuesTotal = Number(consoleData.issues_total ?? consoleIssues.length);
-  const mcpState = text(asRecord(mcpSnapshot).runtime_state, "failed");
-  const mcpStateMessages: Record<string, string> = fa ? {
-    disabled: "قابلیت MCP غیرفعال است.",
-    no_servers: "هیچ سرور MCP پیکربندی نشده است. فایل تنظیمات و مسیر سرورها را بررسی کن.",
-    starting: "سرورهای MCP در حال اتصال و انجام Handshake هستند.",
-    connected: "همه سرورهای MCP پیکربندی‌شده متصل هستند.",
-    degraded: "MCP ناقص است: بعضی سرورها متصل‌اند و بعضی در حال اتصال یا ناموفق‌اند.",
-    failed: "هیچ سرور MCP متصل نیست یا پیکربندی معتبر نیست. جزئیات خطا را در گزارش زیر بررسی کن."
-  } : {
-    disabled: "MCP is disabled.",
-    no_servers: "No MCP servers are configured. Check the configuration file and server entries.",
-    starting: "MCP servers are connecting and completing their handshakes.",
-    connected: "All configured MCP servers are connected.",
-    degraded: "MCP is degraded: some servers are ready while others are starting or failed.",
-    failed: "No MCP server is connected or the configuration is invalid. Review the report below."
-  };
-  const mcpStateMessage = mcpStateMessages[mcpState] ?? mcpStateMessages.failed;
-
-  const exportDiagnostics = async () => {
-    const tauri = (window as unknown as { __TAURI__?: { dialog?: { save?: unknown }; fs?: { writeTextFile?: unknown } } }).__TAURI__;
-    const dialog = tauri?.dialog?.save;
-    const writeTextFile = tauri?.fs?.writeTextFile;
-    if (typeof dialog !== "function" || typeof writeTextFile !== "function") {
-      setStatus(fa ? "خروجی فایل در میزبان فعلی در دسترس نیست." : "File export is unavailable in this Host.");
-      return;
-    }
-    if (snapshot === null) return;
-    setBusy(true);
-    setStatus("");
-    try {
-      const filePath = await dialog({
-        defaultPath: "kira-diagnostics.json",
-        filters: [{ name: "JSON", extensions: ["json"] }]
-      });
-      if (!filePath) return;
-      const snapshotValue = asRecord(snapshot).snapshot ?? snapshot;
-      const document = {
-        format: "kira-redacted-diagnostics-v1",
-        exported_at: new Date().toISOString(),
-        diagnostics: snapshotValue,
-        telemetry: telemetrySnapshot
-      };
-      await writeTextFile(filePath, JSON.stringify(document, null, 2));
-      setStatus(fa ? "گزارش عیب‌یابی پاک‌سازی‌شده ذخیره شد." : "Redacted diagnostics report exported.");
-    } catch (error) {
-      setStatus(errorMessage(error, fa));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const clearConsole = async () => {
-    setConsoleBusy(true);
-    setStatus("");
-    try {
-      const result = asRecord(await client.call("console.clear"));
-      if (result.cleared !== true) throw new Error(fa ? "پاک‌سازی نمای کنسول تأیید نشد." : "Core did not confirm the console view was cleared.");
-      setConsoleSnapshot((current: unknown) => ({
-        ...asRecord(current), entries: [], lines: [], total: 0, available: 0, limit: 500
-      }));
-      setStatus(fa ? "نمای کنسول پاک شد؛ فایل‌های لاگ و سوابق خطا حفظ شدند." : "Visible console cleared; persisted logs and issue history were preserved.");
-    } catch (error) { setStatus(errorMessage(error, fa)); }
-    finally { setConsoleBusy(false); }
-  };
-
-  return <GlassPanel className="kira-domain-panel">
-    <div className="kira-domain-heading">
-      <div><h3>{fa ? "اطلاعات و عیب‌یابی" : "About & diagnostics"}</h3>
-        <p>{fa ? "وضعیت Runtime، رجیستری MCP و لاگ‌های ازپیش‌پاک‌سازی‌شده فقط با درخواست صریح از Core خوانده می‌شوند." : "Runtime metadata, the MCP registry and pre-redacted console logs are read from Core only on explicit request."}</p>
-      </div>
-      <GlassButton disabled={busy} onClick={() => void refresh()}>{fa ? "دریافت همه اطلاعات" : "Load all diagnostics"}</GlassButton>
-      <GlassButton disabled={flushBusy} onClick={() => void flushTelemetry()}>{flushBusy ? (fa ? "در حال تخلیه..." : "Flushing...") : (fa ? "تخلیه صف تله‌متری" : "Flush telemetry")}</GlassButton>
-      <GlassButton disabled={busy || snapshot === null} onClick={() => void exportDiagnostics()}>{fa ? "خروجی گزارش پاک‌سازی‌شده" : "Export redacted report"}</GlassButton>
-    </div>
-    {snapshot !== null && <>
-      <h4>{fa ? "وضعیت Runtime" : "Runtime diagnostics"}</h4>
-      <pre className="kira-domain-json">{JSON.stringify(snapshot, null, 2)}</pre>
-    </>}
-    {telemetrySnapshot !== null && <>
-      <h4>{fa ? "شمارنده‌های تله‌متری" : "Telemetry counters"}</h4>
-      <div className="kira-domain-two-col">
-        <div><strong>{fa ? "رویدادهای ازدست‌رفته" : "Dropped events"}</strong><p>{String(asRecord(telemetrySnapshot).dropped_events ?? "—")}</p></div>
-        <div><strong>{fa ? "خطاهای Sink" : "Sink failures"}</strong><p>{String(asRecord(telemetrySnapshot).sink_failures ?? "—")}</p></div>
-      </div>
-      <small>{fa ? "فقط شمارنده‌های تجمیعی؛ محتوای رویدادها نمایش داده نمی‌شود." : "Aggregate counters only; event contents are not exposed."}</small>
-    </>}
-    {mcpSnapshot !== null && <>
-      <h4>{fa ? "رجیستری MCP" : "MCP registry"}</h4>
-      <p className="kira-domain-empty" data-mcp-state={mcpState}>{mcpStateMessage}</p>
-      <pre className="kira-domain-json">{JSON.stringify(mcpSnapshot, null, 2)}</pre>
-    </>}
-    <div className="kira-domain-console">
-      <div className="kira-domain-heading">
-        <div><h4>{fa ? "لاگ کنسول" : "Console log"}</h4>
-          <small>{fa ? String(consoleTotal) + " خط مطابق فیلتر از " + String(consoleAvailable) + " خط" : String(consoleTotal) + " matching of " + String(consoleAvailable) + " available lines"}</small>
-        </div>
-        <div className="kira-domain-console__actions">
-          <GlassButton disabled={consoleBusy} onClick={() => void refreshConsole()}>{fa ? "فیلتر و بازخوانی" : "Filter & refresh"}</GlassButton>
-          <GlassButton disabled={consoleBusy || consoleAvailable === 0} onClick={() => void clearConsole()}>{fa ? "پاک‌کردن نمای فعلی" : "Clear visible log"}</GlassButton>
-        </div>
-      </div>
-      <div className="kira-domain-two-col">
-        <label className="kira-domain-field">
-          <span>{fa ? "جست‌وجوی لاگ" : "Search logs"}</span>
-          <GlassField value={consoleQuery} disabled={consoleBusy} dir="auto" onChange={event => setConsoleQuery(event.target.value)}
-            placeholder={fa ? "متن یا کد خطا" : "Text or error code"} />
-        </label>
-        <label className="kira-domain-field">
-          <span>{fa ? "سطح" : "Level"}</span>
-          <GlassSelect label={fa ? "سطح" : "Level"} value={consoleLevel} disabled={consoleBusy} onChange={setConsoleLevel} options={[
-            { value: "all", label: fa ? "همه" : "All" }, { value: "debug", label: "Debug" },
-            { value: "info", label: "Info" }, { value: "warning", label: "Warning" },
-            { value: "error", label: "Error" }, { value: "critical", label: "Critical" },
-            { value: "fatal", label: "Fatal" }
-          ]} />
-        </label>
-      </div>
-      {consoleLines.length > 0
-        ? <pre className="kira-domain-json kira-domain-console__lines">{consoleLines.join("\n")}</pre>
-        : <p className="kira-domain-empty">{fa ? "لاگی بارگذاری نشده یا نتیجه‌ای با این فیلتر وجود ندارد." : "No logs loaded or no lines match this filter."}</p>}
-      {consoleIssues.length > 0 && <details className="kira-domain-console__issues">
-        <summary>{fa
-          ? "موارد تشخیصی (نمایش " + consoleIssues.length + " از " + consoleIssuesTotal + ")"
-          : "Diagnostic issues (showing " + consoleIssues.length + " of " + consoleIssuesTotal + ")"}</summary>
-        <pre className="kira-domain-json">{JSON.stringify(consoleIssues, null, 2)}</pre>
-      </details>}
-    </div>
-    {status && <p className="kira-domain-status" role="status">{status}</p>}
+    {status && <p className="aone-domain-status" role="status">{status}</p>}
   </GlassPanel>;
 }
 
@@ -1076,8 +425,8 @@ function McpStatusPanel({ client, fa }: Pick<DomainPanelProps, "client" | "fa">)
     }
   };
 
-  return <GlassPanel className="kira-domain-panel">
-    <div className="kira-domain-heading">
+  return <GlassPanel className="aone-domain-panel">
+    <div className="aone-domain-heading">
       <div>
         <h3>{fa ? "اتصال‌های MCP" : "MCP connections"}</h3>
         <p>{fa
@@ -1089,7 +438,7 @@ function McpStatusPanel({ client, fa }: Pick<DomainPanelProps, "client" | "fa">)
       </GlassButton>
     </div>
     {!snapshot ? <p role="status">{fa ? "در حال خواندن وضعیت MCP..." : "Loading MCP status..."}</p> : <>
-      <div className="kira-domain-two-col">
+      <div className="aone-domain-two-col">
         <div><strong>{fa ? "وضعیت اجرا" : "Runtime"}</strong><p>{mcpRuntimeDescription(snapshot.runtime_state, fa).label}</p></div>
         <div><strong>{fa ? "اعتبار پیکربندی" : "Configuration"}</strong><p>{snapshot.configuration_valid
           ? (fa ? "معتبر" : "Valid")
@@ -1097,7 +446,7 @@ function McpStatusPanel({ client, fa }: Pick<DomainPanelProps, "client" | "fa">)
         <div><strong>{fa ? "سرورها" : "Servers"}</strong><p>{snapshot.configured_server_count}</p></div>
         <div><strong>{fa ? "عامل‌ها" : "Agents"}</strong><p>{snapshot.configured_agent_count}</p></div>
       </div>
-      <p className="kira-domain-status" role="note">{mcpRuntimeDescription(snapshot.runtime_state, fa).help}</p>
+      <p className="aone-domain-status" role="note">{mcpRuntimeDescription(snapshot.runtime_state, fa).help}</p>
       {snapshot.servers.length > 0 && <div>
         <strong>{fa ? "سرورهای پیکربندی‌شده" : "Configured servers"}</strong>
         <ul>{snapshot.servers.map(server => <li key={server.name}>
@@ -1112,31 +461,27 @@ function McpStatusPanel({ client, fa }: Pick<DomainPanelProps, "client" | "fa">)
           {agent.name} · {fa ? "کلیدواژه" : "keywords"}: {agent.keyword_count}
         </li>)}</ul>
       </div>}
-      {!snapshot.configured_server_count && !snapshot.configured_agent_count && <p className="kira-domain-empty">
+      {!snapshot.configured_server_count && !snapshot.configured_agent_count && <p className="aone-domain-empty">
         {fa ? "هیچ سرور یا عاملی پیکربندی نشده است." : "No MCP servers or agents are configured."}
       </p>}
     </>}
-    {status && <p className="kira-domain-status" role="status">{status}</p>}
+    {status && <p className="aone-domain-status" role="status">{status}</p>}
   </GlassPanel>;
 }
 
 export function DomainSettingsPanel(props: DomainPanelProps) {
   switch (props.group) {
-    case "characters":
-      return <CharacterProfilesPanel client={props.client} characterId={props.characterId} fa={props.fa} onCharacterChange={props.onCharacterChange} />;
     case "connections":
       return <KeysPanel client={props.client} fa={props.fa} />;
     case "eye":
       return <VisionPanel client={props.client} fa={props.fa} />;
-    case "news":
-      return <NewsPanel client={props.client} characterId={props.characterId} fa={props.fa} />;
     case "skills":
       return <>
         <SkillsPanel client={props.client} characterId={props.characterId} fa={props.fa} />
         <McpStatusPanel client={props.client} fa={props.fa} />
       </>;
     case "help":
-      return <HelpDiagnosticsPanel client={props.client} fa={props.fa} />;
+      return <HelpPanel client={props.client} fa={props.fa} />;
     default:
       return null;
   }

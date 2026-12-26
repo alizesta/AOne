@@ -1,10 +1,10 @@
-//! Kira's deterministic, character-isolated state engine.
+//! AOne's deterministic, character-isolated state engine.
 mod aggregate_snapshot;
 pub mod behavior;
 pub mod checkpoint;
 pub mod classifier;
-pub mod emotion_library;
 pub mod emotion_parser;
+pub mod emotion_catalogue;
 pub mod emotion_prompt;
 pub mod emotional_engine;
 pub mod events;

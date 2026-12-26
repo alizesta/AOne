@@ -1,136 +1,51 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AvatarSlot } from "./AvatarSlot.jsx";
-import { Icon } from "./Icon.jsx";
-import { getCurrentWindow } from "../platform/native-platform.js";
-import { call as callCore } from "../bridge/call.js";
+import { tauriApi } from "../platform/native-platform.js";
+import React, { useEffect, useState } from "react";
+import { subscribeEvents } from "../bridge/call.js";
+import { createIslandReply, createReplyCollector, screenPoint, toastText } from "./island-reply.js";
+import { listenLiveReplies } from "./live-island.js";
+import { listenVisionState } from "./vision-indicator.js";
 
-async function callHost(command, payload = {}, characterId) {
-  return callCore(command, payload, characterId);
-}
-
-function listOf(value) {
-  if (Array.isArray(value)) return value;
-  if (!value || typeof value !== "object") return [];
-  for (const key of ["items", "characters", "results"]) {
-    if (Array.isArray(value[key])) return value[key];
-  }
-  return [];
-}
-
-function idOf(character) {
-  return String(character?.id || character?.character_id || character?.slug || "").trim().toLowerCase();
-}
+// The second window shows the island reply and the vision cat; it stays hidden otherwise.
+// Same cat as the chat's typing indicator.
+const Cat = ({ eyes }) => <svg className={"aone-cat is-" + eyes} viewBox="0 0 24 24" role="img" aria-label={"AOne vision: " + eyes}>
+  <path d="M3 11V3.6c0-.8.9-1.1 1.4-.6L8.6 6.3c2.1-.6 4.7-.6 6.8 0L19.6 3c.5-.5 1.4-.2 1.4.6V11c0 5.5-3.8 9.6-9 9.6S3 16.5 3 11z" />
+  <path className="aone-cat-fill" d="M11.2 15.6h1.6l-.8.9z" />
+  <path className="aone-cat-mouth" d="M10.2 17.8c.7.5 1.3.4 1.8-.2.5.6 1.1.7 1.8.2" />
+  {eyes === "closed"
+    ? <path d="M6.7 11.6h3.4M13.9 11.6h3.4" />
+    : <g className="aone-cat-eyes">
+        <ellipse className="aone-cat-fill" cx="8.4" cy="11.6" rx="1.7" ry="2.2" /><ellipse className="aone-cat-fill" cx="15.6" cy="11.6" rx="1.7" ry="2.2" />
+        <circle className="aone-cat-glint" cx="9" cy="10.7" r=".7" /><circle className="aone-cat-glint" cx="16.2" cy="10.7" r=".7" />
+      </g>}
+</svg>;
 
 export default function CompanionWindow() {
-  const fa = document.documentElement.lang !== "en";
-  const [character, setCharacter] = useState({ id: "kira", name: "Kira" });
-  const [mood, setMood] = useState(null);
-  const [voice, setVoice] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const refreshInFlight = useRef(false);
-  const mountedRef = useRef(false);
-
-  const refresh = useCallback(async () => {
-    if (refreshInFlight.current) return;
-    refreshInFlight.current = true;
-    try {
-      const settingsResult = await callHost("settings.get", { keys: ["active_character_id"] });
-      const charactersResult = await callHost("character.list", {});
-      const voiceResult = await callHost("voice.status", {});
-      if (!mountedRef.current) return;
-      const settings = /** @type {any} */ (settingsResult)?.values || settingsResult || {};
-      const characters = listOf(charactersResult);
-      const activeId = String(settings.active_character_id || "kira").toLowerCase();
-      const active = characters.find(item => idOf(item) === activeId);
-      const selected = active
-        ? { id: activeId, name: String(active.name || active.display_name || activeId) }
-        : { id: activeId, name: activeId.charAt(0).toUpperCase() + activeId.slice(1) };
-      const currentMood = await callHost("emotion.current", { character_id: activeId }, activeId).catch(() => null);
-      if (!mountedRef.current) return;
-      setCharacter(selected);
-      setMood(currentMood);
-      setVoice(voiceResult);
-      setError("");
-    } catch (cause) {
-      if (mountedRef.current) setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      refreshInFlight.current = false;
-      if (mountedRef.current) setLoading(false);
-    }
-  }, []);
+  const [island, setIsland] = useState(null);
 
   useEffect(() => {
-    mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    const tauri = tauriApi();
+    if (!tauri?.window) return undefined;
+    let active = true;
+    let unlisten;
+    const show = createIslandReply(tauri, setIsland);
+    const stopLive = listenLiveReplies(text => show(toastText(text.replace(/\[\[(?:at|box|px):[^\]]*\]\]/g, "")), screenPoint(text)));
+    const stopVision = listenVisionState(state => show.setVision(state));
+    void subscribeEvents(createReplyCollector(show))
+      .then(stop => { if (active) unlisten = stop; else stop(); })
+      .catch(() => {});
+    return () => { active = false; unlisten?.(); stopLive(); stopVision(); };
   }, []);
 
-  useEffect(() => {
-    void refresh();
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
-    }, 30000);
-    const onFocus = () => { void refresh(); };
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
-    };
-  }, [refresh]);
-
-  const beginDrag = event => {
-    if (event.button !== 0 || event.target.closest("button,select")) return;
-    const action = getCurrentWindow()?.startDragging?.();
-    if (action && typeof action.catch === "function") {
-      void action.catch(cause => setError(cause instanceof Error ? cause.message : String(cause)));
-    }
-  };
-
-  const focusMain = () => {
-    const action = window.kiraShell?.focusMainWindow?.();
-    if (action && typeof action.catch === "function") {
-      void action.catch(cause => setError(cause instanceof Error ? cause.message : String(cause)));
-    }
-  };
-
-  const hideCompanion = () => {
-    const action = window.kiraShell?.hideCompanion?.();
-    if (action && typeof action.catch === "function") {
-      void action.catch(cause => setError(cause instanceof Error ? cause.message : String(cause)));
-    }
-  };
-
-  const moodLabel = String(mood?.behavior || mood?.label || mood?.mood || mood?.state || (loading ? (fa ? "در حال بارگذاری…" : "Loading…") : (fa ? "آماده‌ام" : "Ready")));
-  const voiceLabel = voice?.phase === "ready"
-    ? (fa ? "مکالمه صوتی متصل" : "Voice connected")
-    : voice?.phase === "opening"
-      ? (fa ? "در حال اتصال صوت…" : "Connecting voice…")
-      : (fa ? "آماده گفتگو" : "Ready to chat");
-
-  return <main className="kira-companion-window" dir={fa ? "rtl" : "ltr"} data-kira-character={character.id || "kira"}>
-    <section className="kira-companion-card">
-      <header className="kira-companion-header" onMouseDown={beginDrag}>
-        <div className="kira-companion-brand"><Icon name="sparkles" /><span>KIRA</span><small>{fa ? "همراه شناور" : "COMPANION"}</small></div>
-        <div className="kira-companion-window-actions">
-          <button type="button" onClick={() => void refresh()} aria-label={fa ? "به‌روزرسانی" : "Refresh"} title={fa ? "به‌روزرسانی" : "Refresh"}><Icon name="refresh-cw" /></button>
-          <button type="button" onClick={hideCompanion} aria-label={fa ? "پنهان کردن همراه" : "Hide companion"} title={fa ? "پنهان کردن" : "Hide"}><Icon name="x" /></button>
-        </div>
-      </header>
-      <div className="kira-companion-content">
-        <AvatarSlot size="large" label={character.name} />
-        <h1>{character.name}</h1>
-        <p className="kira-companion-mood">{moodLabel}</p>
-        <div className="kira-companion-presence"><span className="kira-companion-presence-dot" /><span>{voiceLabel}</span></div>
-        {error && <p className="kira-companion-error" role="status">{error}</p>}
-      </div>
-      <footer className="kira-companion-footer">
-        <button type="button" className="kira-companion-open" onClick={focusMain}>
-          <Icon name="message-circle" /> {fa ? "باز کردن گفتگو" : "Open chat"}
-        </button>
-        <span className="kira-companion-drag-hint">{fa ? "برای جابه‌جایی بکش" : "Drag to move"}</span>
-      </footer>
-    </section>
+  return <main className="aone-companion-window" data-aone-character="kira">
+    {island?.bar && !island.error && <div className="aone-cat-bar"><Cat eyes={island.eyes} /></div>}
+    {island?.point && !island.leaving && <span className={"aone-mark" + (island.point.w ? " is-box" : "")} aria-hidden="true" style={{
+      left: island.point.x / 10 + "%", top: island.point.y / 10 + "%",
+      ...(island.point.w && { width: island.point.w / 10 + "%", height: island.point.h / 10 + "%" })
+    }} />}
+    {island && (!island.bar || island.error) && <div className={"aone-island" + (island.leaving ? " aone-island--leaving" : "") + (island.error ? " is-error" : "") + (island.bubble ? " is-bubble " + (island.bubble.below ? "is-below" : "is-above") : "")} role="status"
+      style={island.bubble && { left: island.bubble.left, top: island.bubble.top, "--arrow": island.bubble.arrow + "px" }}>
+      {island.eyes ? <Cat eyes={island.eyes} /> : <span className="aone-island-dot" aria-hidden="true" />}
+      <p dir="auto">{island.error || island.text}</p>
+    </div>}
   </main>;
 }

@@ -1,3 +1,4 @@
+import { onVoiceEvents, pullVoiceEvents } from "../bridge/voice-events.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   GlassButton,
@@ -8,17 +9,17 @@ import {
   GlassSwitch,
   GlassSegmented,
   GlassProgress
-} from "@kira/glass";
+} from "@aone/glass";
 import { classifyModelInstallEvent } from "./voice-install-events.js";
 import { submitVoiceTranscriptToChat } from "./voice-chat-submit.js";
 import { ttsEngineOptions, unavailableTtsEngines } from "./voice-tts-engines.js";
 import { call as callCore } from "../bridge/call.js";
-import { useI18n } from "@kira/i18n";
+import { useI18n } from "@aone/i18n";
 
 const WORDS = {
   fa: {
     title:"تنظیمات صدا", subtitle:"کنترل مستقیم Voice Runtime از طریق Core",
-    unavailable:"برای استفاده از این صفحه، WebShell دسکتاپ باید به Core متصل باشد.",
+    shellUnavailable:"برای استفاده از این صفحه، WebShell دسکتاپ باید به Core متصل باشد.",
     connecting:"در حال اتصال به Voice Runtime…", connected:"اتصال به Core برقرار است",
     refresh:"به‌روزرسانی", route:"مسیر مکالمه", local:"محلی", live:"Gemini Live",
     start:"شروع مکالمه", stop:"توقف مکالمه", mute:"قطع میکروفن", unmute:"وصل کردن میکروفن", muteUnavailable:"قطع میکروفن در مسیر Gemini Live پشتیبانی نمی‌شود.", idle:"آماده", active:"فعال",
@@ -32,11 +33,11 @@ const WORDS = {
     notReady:"آماده نیست", speech:"تولید گفتار (TTS)", ttsEngine:"موتور گفتار",
     ttsUnavailable:"موتورهای بدون Backend پیکربندی‌شده قابل انتخاب نیستند:",
     rate:"سرعت گفتار", volume:"بلندی صدا", testText:"متن آزمایش",
-    sampleText:"سلام، من کیرا هستم. صدای من را می‌شنوی؟", testVoice:"آزمایش صدا",
+    sampleText:"سلام، من ای‌وان هستم. صدای من را می‌شنوی؟", testVoice:"آزمایش صدا",
     speakReplies:"خواندن پاسخ‌ها", streamSpeech:"خواندن پیوسته",
     localASR:"ASR محلی", localTTS:"TTS محلی", realtime:"تشخیص زنده محلی",
-    barge:"قطع صدای کیرا با صحبت کاربر", fallback:"بازگشت به Local هنگام قطع Live",
-    gemini:"تنظیمات Gemini Live", provider:"شناسه اتصال Google", model:"مدل Live",
+    barge:"قطع صدای ای‌وان با صحبت کاربر", fallback:"بازگشت به Local هنگام قطع Live",
+    gemini:"تنظیمات Gemini Live", provider:"شناسه اتصال Google", liveModel:"مدل Live",
     geminiVoice:"صدای Gemini", proactive:"پاسخ صوتی پیش‌دستانه",
     wav:"آزمایش فایل WAV", chooseWav:"انتخاب فایل WAV (حداکثر ۱۰ مگابایت)",
     transcribe:"تبدیل گفتار به متن", transcribing:"در حال پردازش فایل…",
@@ -65,8 +66,8 @@ const WORDS = {
     unknown:"نامشخص", cancel:"لغو", settings:"تنظیمات"
   },
   en: {
-    title:"Voice settings", subtitle:"Direct controls for Kira's Voice Runtime",
-    unavailable:"The desktop WebShell must be connected to Core to use this page.",
+    title:"Voice settings", subtitle:"Direct controls for AOne's Voice Runtime",
+    shellUnavailable:"The desktop WebShell must be connected to Core to use this page.",
     connecting:"Connecting to Voice Runtime…", connected:"Connected to Core",
     refresh:"Refresh", route:"Conversation route", local:"Local", live:"Gemini Live",
     start:"Start conversation", stop:"Stop conversation", mute:"Mute microphone", unmute:"Unmute microphone", muteUnavailable:"Microphone mute is unavailable on the Gemini Live route.", idle:"Ready", active:"Active",
@@ -80,11 +81,11 @@ const WORDS = {
     notReady:"Not ready", speech:"Speech synthesis (TTS)", ttsEngine:"Speech engine",
     ttsUnavailable:"Engines without a configured backend cannot be selected:",
     rate:"Speech rate", volume:"Volume", testText:"Test text",
-    sampleText:"Hello, I am Kira. Can you hear my voice?", testVoice:"Test voice",
+    sampleText:"Hello, I am AOne. Can you hear my voice?", testVoice:"Test voice",
     speakReplies:"Speak replies", streamSpeech:"Stream speech",
     localASR:"Local ASR", localTTS:"Local TTS", realtime:"Local real-time recognition",
-    barge:"Interrupt Kira when the user speaks", fallback:"Use Local if Live disconnects",
-    gemini:"Gemini Live settings", provider:"Google connection ID", model:"Live model",
+    barge:"Interrupt AOne when the user speaks", fallback:"Use Local if Live disconnects",
+    gemini:"Gemini Live settings", provider:"Google connection ID", liveModel:"Live model",
     geminiVoice:"Gemini voice", proactive:"Proactive audio responses",
     wav:"WAV file test", chooseWav:"Choose WAV file (maximum 10 MB)",
     transcribe:"Transcribe file", transcribing:"Processing file…",
@@ -361,9 +362,9 @@ export default function VoicePage() {
 
   const call = useCallback(async (command, payload = {}) => {
     const api = clientRef.current;
-    if (!api) throw new Error(t.unavailable);
+    if (!api) throw new Error(t.shellUnavailable);
     return api.call(command, payload);
-  }, [t.unavailable]);
+  }, [t.shellUnavailable]);
 
   const sendVoiceTranscript = useCallback(async (text, characterId) => {
     setVoiceSubmissionStatus(fa ? "در حال ارسال متن صوتی به گفتگو…" : "Sending voice transcript to chat…");
@@ -454,8 +455,7 @@ export default function VoicePage() {
       timer = window.setTimeout(() => { void pump(); }, delay);
     };
 
-    const pollVoiceEvents = async () => {
-      const result = await call("voice.events", { limit: 32 });
+    const handleVoiceEvents = result => {
       if (!running) return;
       const batch = normalizeVoiceEvents(result);
       if (!batch.length) return;
@@ -498,6 +498,9 @@ export default function VoicePage() {
         }
       }
     };
+
+    const stopListening = onVoiceEvents(handleVoiceEvents);
+    const pollVoiceEvents = () => pullVoiceEvents(call, 32);
 
     const pump = async () => {
       if (!running) return;
@@ -587,6 +590,7 @@ export default function VoicePage() {
     schedule(0);
     return () => {
       running = false;
+      stopListening();
       if (timer !== null) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
@@ -914,7 +918,7 @@ export default function VoicePage() {
     };
     const body = JSON.stringify(safePayload, null, 2);
     try {
-      if (typeof window.kiraShell?.copyText === "function") await window.kiraShell.copyText(body);
+      if (typeof window.aoneShell?.copyText === "function") await window.aoneShell.copyText(body);
       else await navigator.clipboard.writeText(body);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not copy diagnostics.");
@@ -949,7 +953,6 @@ export default function VoicePage() {
   const outputLevel = clampPercent(Number(levels.output_rms ?? levels.output ?? 0) * 100);
   const globalBusy = Boolean(busy) || installRequesting;
   const ttsBaseOptions = [
-    { value: "piper", label: "Piper" },
     { value: "kitten", label: "Kitten" },
     { value: "gemini_cloud", label: "Gemini Cloud" }
   ];
@@ -957,42 +960,42 @@ export default function VoicePage() {
   const unavailableTts = unavailableTtsEngines(status?.tts_engines, ttsBaseOptions);
 
   if (!connected) {
-    return <section className="kira-voice-page" dir={fa ? "rtl" : "ltr"} aria-live="polite">
-      <GlassPanel tier="frost" className="kira-voice-intro">
+    return <section className="aone-voice-page" dir={fa ? "rtl" : "ltr"} aria-live="polite">
+      <GlassPanel tier="frost" className="aone-voice-intro">
         <h1>{t.title}</h1>
-        <p>{error || t.unavailable}</p>
-        <small>{clientReady ? t.connecting : t.unavailable}</small>
+        <p>{error || t.shellUnavailable}</p>
+        <small>{clientReady ? t.connecting : t.shellUnavailable}</small>
         <GlassButton disabled={!clientReady || globalBusy} onClick={() => void load()}>{t.refresh}</GlassButton>
       </GlassPanel>
     </section>;
   }
 
-  return <section className="kira-voice-page" dir={fa ? "rtl" : "ltr"}>
-    <header className="kira-voice-header">
+  return <section className="aone-voice-page" dir={fa ? "rtl" : "ltr"}>
+    <header className="aone-voice-header">
       <div><h1>{t.title}</h1><p>{t.subtitle}</p></div>
-      <div className="kira-voice-actions">
-        <span className={routeActive ? "kira-voice-dot is-active" : "kira-voice-dot"} />
+      <div className="aone-voice-actions">
+        <span className={routeActive ? "aone-voice-dot is-active" : "aone-voice-dot"} />
         <small>{t.connected}</small>
         <GlassButton disabled={globalBusy} onClick={() => void load()}>{t.refresh}</GlassButton>
       </div>
     </header>
 
-    {error && <GlassPanel tier="frost" className="kira-voice-alert" role="alert"><strong>{t.error}</strong><p>{error}</p></GlassPanel>}
-    {hotplugNote && <p className="kira-voice-note" role="status">{hotplugNote}</p>}
+    {error && <GlassPanel tier="frost" className="aone-voice-alert" role="alert"><strong>{t.error}</strong><p>{error}</p></GlassPanel>}
+    {hotplugNote && <p className="aone-voice-note" role="status">{hotplugNote}</p>}
 
-    <div className="kira-voice-grid">
-      <GlassPanel tier="frost" className="kira-voice-card">
+    <div className="aone-voice-grid">
+      <GlassPanel tier="frost" className="aone-voice-card">
         <h2>{t.route}</h2>
         <GlassSegmented label={t.route} value={selectedRoute}
           options={[{value:"local",label:t.local},{value:"gemini_live",label:t.live}]}
           onChange={value => setSettings(previous => ({ ...previous, voice_engine: value }))} />
         <p>{selectedRoute === "local" ? t.routeLocalHelp : t.routeLiveHelp}</p>
-        <div className="kira-voice-route-state">
+        <div className="aone-voice-route-state">
           <strong>{routeActive ? t.active : t.idle}</strong>
           <span>{activeRoute === "gemini_live" ? t.live : t.local}</span>
         </div>
         {status?.route?.reason && <small>{t.routeReason}: {String(status.route.reason)}</small>}
-        <div className="kira-voice-actions">
+        <div className="aone-voice-actions">
           <GlassButton tone="accent" disabled={globalBusy || routeActive || micTestActive || status?.speaker_active} onClick={() => void setRoute(selectedRoute)}>{t.start}</GlassButton>
           <GlassButton tone="quiet" disabled={globalBusy || !routeActive} onClick={() => void stopRoute()}>{t.stop}</GlassButton>
           <GlassButton tone="quiet" disabled={globalBusy || !routeActive || activeRoute !== "local"} aria-pressed={muted} onClick={() => void toggleMute()}>{muted ? t.unmute : t.mute}</GlassButton>
@@ -1000,16 +1003,16 @@ export default function VoicePage() {
         {routeActive && activeRoute !== "local" && <small>{t.muteUnavailable}</small>}
       </GlassPanel>
 
-      <GlassPanel tier="frost" className="kira-voice-card">
+      <GlassPanel tier="frost" className="aone-voice-card">
         <h2>{t.devices}</h2>
-        <div className="kira-voice-field">
+        <div className="aone-voice-field">
           <span>{t.input}</span>
           <GlassSelect value={String(settings.mic_device || inputDevices.find(item => item.selected)?.setting_value || "")}
             options={inputDevices.map(item => ({value:String(item.setting_value),label:deviceLabel(item)}))}
             label={t.choose} dir="auto" disabled={globalBusy || !inputDevices.length}
             onChange={value => void selectDevice("input", value)} />
         </div>
-        <div className="kira-voice-field">
+        <div className="aone-voice-field">
           <span>{t.output}</span>
           <GlassSelect value={String(settings.output_device || outputDevices.find(item => item.selected)?.setting_value || "")}
             options={outputDevices.map(item => ({value:String(item.setting_value),label:deviceLabel(item)}))}
@@ -1021,13 +1024,13 @@ export default function VoicePage() {
         <GlassButton disabled={Boolean(busy) || Boolean(routeActive) || Boolean(status?.speaker_active)} onClick={() => void toggleMicTest()}>
           {micTestActive ? t.stopMicTest : t.startMicTest}
         </GlassButton>
-        <div className="kira-voice-level">
+        <div className="aone-voice-level">
           <span>{t.inputLevel}</span><GlassProgress value={inputLevel} label={t.inputLevel} />
           <span>{t.outputLevel}</span><GlassProgress value={outputLevel} label={t.outputLevel} />
         </div>
       </GlassPanel>
 
-      <GlassPanel tier="frost" className="kira-voice-card">
+      <GlassPanel tier="frost" className="aone-voice-card">
         <h2>{t.recognition}</h2>
         <GlassSelect value={asrEngine}
           options={catalog.map(item => ({value:String(item.id),label:String(item.label || item.id)}))}
@@ -1041,38 +1044,38 @@ export default function VoicePage() {
         <GlassSelect value={String(settings.local_voice_asr_model || selectedEngine?.default_model || "")}
           options={modelOptions} label={t.asrModel} dir="ltr" disabled={globalBusy || !modelOptions.length}
           onChange={value => void save("local_voice_asr_model", value)} />
-        <div className="kira-voice-status-line">
+        <div className="aone-voice-status-line">
           <span className={asrState.ready ? "is-ready" : "is-warning"}>{asrState.ready ? t.ready : t.notReady}</span>
           <small>{String(asrState.error_code || asrState.state || t.unknown)}</small>
         </div>
-        <p className="kira-voice-note">{t.capabilities}: {(engineRows.find(item => item.engine_id === asrEngine)?.capabilities || []).join(", ") || "—"}</p>
+        <p className="aone-voice-note">{t.capabilities}: {(engineRows.find(item => item.engine_id === asrEngine)?.capabilities || []).join(", ") || "—"}</p>
         {!catalogAvailable && <small>{t.noCatalog}</small>}
         <GlassButton disabled={globalBusy || modelInstalling || installRequesting || routeActive || !catalogAvailable || !modelOptions.length} onClick={() => void startInstall()}>{t.install}</GlassButton>
         {modelInstalling && <GlassButton tone="quiet" disabled={globalBusy} onClick={() => void cancelInstall()}>{t.cancelInstall}</GlassButton>}
       </GlassPanel>
 
-      <GlassPanel tier="frost" className="kira-voice-card">
+      <GlassPanel tier="frost" className="aone-voice-card">
         <h2>{t.speech}</h2>
-        <GlassSelect value={String(settings.default_tts_backend || "piper")}
+        <GlassSelect value={String(!settings.default_tts_backend || settings.default_tts_backend === "piper" ? "gemini_cloud" : settings.default_tts_backend)}
           options={ttsOptions}
           label={t.ttsEngine} dir="ltr" disabled={globalBusy}
           onChange={value => {
             const values = { default_tts_backend: value };
-            if (value === "piper" || value === "kitten") values.tts_engine = value;
+            if (value === "kitten") values.tts_engine = value;
             void saveMany(values);
           }} />
         {unavailableTts.length > 0 && <small>{t.ttsUnavailable} {unavailableTts.map(item => `${item.label} (${item.reason || "unavailable"})`).join("، ")}</small>}
-        <div className="kira-voice-field">
+        <div className="aone-voice-field">
           <span>{t.rate} · {Number(settings.voice_rate ?? 0)}</span>
           <GlassSlider min={-30} max={30} step={1} value={Number(settings.voice_rate ?? 0)}
             label={t.rate} disabled={globalBusy} onChange={value => void save("voice_rate", value)} />
         </div>
-        <div className="kira-voice-field">
+        <div className="aone-voice-field">
           <span>{t.volume} · {Number(settings.voice_volume ?? 0.9).toFixed(2)}</span>
           <GlassSlider min={0} max={1} step={0.05} value={Number(settings.voice_volume ?? 0.9)}
             label={t.volume} disabled={globalBusy} onChange={value => void save("voice_volume", value)} />
         </div>
-        <div className="kira-voice-field">
+        <div className="aone-voice-field">
           <span>{t.testText}</span>
           <GlassField aria-label={t.testText} value={sampleText} disabled={globalBusy} onChange={event => setSampleText(event.target.value)} />
         </div>
@@ -1082,9 +1085,9 @@ export default function VoicePage() {
         {settingSwitch("local_voice_tts", t.localTTS)}
       </GlassPanel>
 
-      <GlassPanel tier="flat" className="kira-voice-card kira-voice-character-profiles">
+      <GlassPanel tier="flat" className="aone-voice-card aone-voice-character-profiles">
         <h2>{t.characterVoices}</h2>
-        <p className="kira-voice-note">{t.profileNote}</p>
+        <p className="aone-voice-note">{t.profileNote}</p>
         <GlassSelect value={selectedCharacterId}
           options={characters.map(character => ({ value: character.id, label: String(character.name || character.id) }))}
           label={t.character} dir="auto" disabled={globalBusy || profileBusy || !characters.length}
@@ -1096,19 +1099,19 @@ export default function VoicePage() {
           ]}
           label={t.engine} dir="ltr" disabled={globalBusy || profileBusy || !selectedCharacterId}
           onChange={value => setProfileDraft(previous => ({ ...previous, engine: value === "__global__" ? "" : value }))} />
-        <div className="kira-voice-field">
+        <div className="aone-voice-field">
           <span>{t.voiceId}</span>
           <GlassField value={profileDraft.voice_id} disabled={globalBusy || profileBusy || !selectedCharacterId}
             placeholder={fa ? "مثلاً mana یا مسیر فایل مدل" : "e.g. mana or a model file path"} aria-label={t.voiceId} dir="ltr"
             onChange={event => setProfileDraft(previous => ({ ...previous, voice_id: event.target.value }))} />
         </div>
-        {profileDraft.engine === "kitten" && <div className="kira-voice-field">
+        {profileDraft.engine === "kitten" && <div className="aone-voice-field">
           <span>{t.model}</span>
           <GlassField value={profileDraft.model} disabled={globalBusy || profileBusy || !selectedCharacterId}
             placeholder="mini" aria-label={t.model} dir="ltr"
             onChange={event => setProfileDraft(previous => ({ ...previous, model: event.target.value }))} />
         </div>}
-        <div className="kira-voice-actions">
+        <div className="aone-voice-actions">
           <GlassButton tone="accent" disabled={globalBusy || profileBusy || !selectedCharacterId}
             onClick={() => void saveCharacterProfile(profileDraft)}>{t.saveProfile}</GlassButton>
           <GlassButton tone="quiet" disabled={globalBusy || profileBusy || !selectedCharacterId}
@@ -1116,20 +1119,20 @@ export default function VoicePage() {
         </div>
         {profileBusy && <small>{t.profileLoading}</small>}
         {profileMessage && <small role="status">{profileMessage}</small>}
-        {profileError && <small role="alert" className="kira-voice-error">{profileError}</small>}
+        {profileError && <small role="alert" className="aone-voice-error">{profileError}</small>}
       </GlassPanel>
 
-      <GlassPanel tier="frost" className="kira-voice-card">
+      <GlassPanel tier="frost" className="aone-voice-card">
         <h2>{t.gemini}</h2>
-        <div className="kira-voice-field">
+        <div className="aone-voice-field">
           <span>{t.provider}</span>
           <GlassField aria-label={t.provider} value={String(settings.gemini_live_provider || "")} disabled={globalBusy}
             onChange={event => setSettings(previous => ({...previous,gemini_live_provider:event.target.value}))}
             onBlur={() => void save("gemini_live_provider", String(settings.gemini_live_provider || ""))} />
         </div>
-        <div className="kira-voice-field">
-          <span>{t.model}</span>
-          <GlassField aria-label={t.model} value={String(settings.gemini_live_model || "")} disabled={globalBusy}
+        <div className="aone-voice-field">
+          <span>{t.liveModel}</span>
+          <GlassField aria-label={t.liveModel} value={String(settings.gemini_live_model || "")} disabled={globalBusy}
             onChange={event => setSettings(previous => ({...previous,gemini_live_model:event.target.value}))}
             onBlur={() => void save("gemini_live_model", String(settings.gemini_live_model || ""))} />
         </div>
@@ -1140,9 +1143,9 @@ export default function VoicePage() {
         {settingSwitch("gemini_live_proactive_audio", t.proactive)}
       </GlassPanel>
 
-      <GlassPanel tier="frost" className="kira-voice-card">
+      <GlassPanel tier="frost" className="aone-voice-card">
         <h2>{t.diagnostics}</h2>
-        <div className="kira-voice-backend">
+        <div className="aone-voice-backend">
           <span>{t.backend}: {backendState.selected === "rust" ? t.rust : backendState.selected === "python" ? t.python : t.unavailable}</span>
           <small>{backendState.reason || (backendState.available ? t.available : t.unavailable)}</small>
           <GlassSegmented label={t.switchBackend} value={backendState.selected || "rust"} disabled
@@ -1150,32 +1153,32 @@ export default function VoicePage() {
           <small>{t.backendUnavailable}</small>
         </div>
         <h3>{fa ? "وضعیت موتورهای صوتی" : "Audio engine status"}</h3>
-        {engineRows.map((item,index) => <div className="kira-voice-native-row" key={String(item.engine_id || item.name || index)}>
+        {engineRows.map((item,index) => <div className="aone-voice-native-row" key={String(item.engine_id || item.name || index)}>
           <span>{String(item.name || item.engine_id || "Voice engine")}</span>
           <small>{item.ready ? t.ready : String(item.state || t.unavailable)} · {String(item.error_code || item.error_message || (item.capabilities || []).join(", ") || "")}</small>
         </div>)}
         <h3>{t.ezafe}</h3>
-        <div className="kira-voice-native-row">
+        <div className="aone-voice-native-row">
           <span>{ezafeState.backend || t.unknown}</span>
           <small>{ezafeState.enabled ? t.active : t.inactive} · {ezafeState.loaded ? t.loaded : t.notLoaded}
             {ezafeState.error ? " · " + String(ezafeState.error) : ""}
           </small>
         </div>
         <h3>{t.native}</h3>
-        {Object.entries(nativeComponents).map(([name,value]) => <div className="kira-voice-native-row" key={name}>
+        {Object.entries(nativeComponents).map(([name,value]) => <div className="aone-voice-native-row" key={name}>
           <span>{name}</span><small>{value.effective ? t.active : (value.available ? t.inactive : t.unavailable)} · {String(value.reason || value.source || "")}</small>
         </div>)}
         <h3>{fa ? "معیارهای عملکرد موجود" : "Available runtime telemetry"}</h3>
-        {metricRows.length ? metricRows.map(item => <div className="kira-voice-native-row" key={item.key}>
+        {metricRows.length ? metricRows.map(item => <div className="aone-voice-native-row" key={item.key}>
           <span>{item.key}</span><small>{item.value}</small>
         </div>) : <small>{fa ? "هنوز نمونه‌ی اندازه‌گیری‌شده‌ای از Runtime دریافت نشده است." : "No runtime metric samples have been reported yet."}</small>}
         <GlassButton disabled={globalBusy} onClick={() => void copyDiagnostics()}>{t.copy}</GlassButton>
-        <p className="kira-voice-note">{t.profileNote}</p>
+        <p className="aone-voice-note">{t.profileNote}</p>
       </GlassPanel>
 
-      <GlassPanel tier="frost" className="kira-voice-card">
+      <GlassPanel tier="frost" className="aone-voice-card">
         <h2>{t.wav}</h2>
-        <div className="kira-voice-field">
+        <div className="aone-voice-field">
           <span>{t.chooseWav}</span>
           <input type="file" aria-label={t.chooseWav} accept=".wav,audio/wav" disabled={globalBusy || transcribing}
             onChange={event => {
@@ -1185,8 +1188,8 @@ export default function VoicePage() {
               setError("");
             }} />
         </div>
-        <p className="kira-voice-note">{t.wavLocalOnly}</p>
-        <label className="kira-voice-field">
+        <p className="aone-voice-note">{t.wavLocalOnly}</p>
+        <label className="aone-voice-field">
           <input type="checkbox" checked={wavConsent} disabled={globalBusy || transcribing || !wavFile}
             onChange={event => setWavConsent(event.target.checked)} />
           <span>{t.wavConsent}</span>
@@ -1194,44 +1197,39 @@ export default function VoicePage() {
         <small>{selectedModelInstalled ? t.modelInstalled : t.modelMissing}</small>
         <GlassButton disabled={globalBusy || !wavFile || !wavConsent || !selectedModelInstalled || transcribing}
           onClick={() => void transcribeWav()}>{transcribing ? t.transcribing : t.transcribe}</GlassButton>
-        {transcript && <div className="kira-voice-transcript"><strong>{t.transcript}</strong><p>{transcript}</p></div>}
+        {transcript && <div className="aone-voice-transcript"><strong>{t.transcript}</strong><p>{transcript}</p></div>}
         {transcribing && <small>{t.transcriptPending}</small>}
       </GlassPanel>
 
-      <GlassPanel tier="frost" className="kira-voice-card kira-voice-card--advanced">
+      <GlassPanel tier="frost" className="aone-voice-card aone-voice-card--advanced">
         <h2>{t.settings}</h2>
         {settingSwitch("realtime_asr_enabled", t.realtime)}
         {settingSwitch("local_voice_asr", t.localASR)}
         {settingSwitch("barge_in", t.barge)}
-        <div className="kira-voice-field">
+        <div className="aone-voice-field">
           <span>{t.inputLevel} · {Number(settings.mic_gain ?? 100)}%</span>
           <GlassSlider min={50} max={300} step={5} value={Number(settings.mic_gain ?? 100)}
             label={t.inputLevel} disabled={globalBusy} onChange={value => void save("mic_gain", value)} />
         </div>
-        <div className="kira-voice-field">
+        <div className="aone-voice-field">
           <span>{t.input} sensitivity · {Number(settings.mic_sensitivity ?? 100)}%</span>
           <GlassSlider min={50} max={200} step={5} value={Number(settings.mic_sensitivity ?? 100)}
             label={t.input + " sensitivity"} disabled={globalBusy} onChange={value => void save("mic_sensitivity", value)} />
         </div>
-        <div className="kira-voice-field">
-          <span>Wake timeout · {Number(settings.wake_timeout ?? 25)} s</span>
-          <GlassSlider min={5} max={120} step={1} value={Number(settings.wake_timeout ?? 25)}
-            label="Wake timeout" disabled={globalBusy} onChange={value => void save("wake_timeout", value)} />
-        </div>
-        {lastSaved && <p className="kira-voice-note" role="status">{t.saved}: {lastSaved}</p>}
+        {lastSaved && <p className="aone-voice-note" role="status">{t.saved}: {lastSaved}</p>}
       </GlassPanel>
     </div>
 
-    {localTranscript && <GlassPanel tier="frost" className="kira-voice-card">
+    {localTranscript && <GlassPanel tier="frost" className="aone-voice-card">
       <h2>{fa ? "متن گفتار محلی" : "Local voice transcript"}</h2>
       <p>{localTranscript}</p>
       {voiceSubmissionStatus && <small role="status">{voiceSubmissionStatus}</small>}
     </GlassPanel>}
 
-    <GlassPanel tier="frost" className="kira-voice-events">
+    <GlassPanel tier="frost" className="aone-voice-events">
       <h2>{t.events}</h2>
       {!events.length && <small>{t.noEvents}</small>}
-      {events.map((item,index) => <div className="kira-voice-event" key={String(item.timestamp)+"-"+index}>
+      {events.map((item,index) => <div className="aone-voice-event" key={String(item.timestamp)+"-"+index}>
         <strong>{eventTitle(item)}</strong>
         <small>{item.timestamp ? new Date(Number(item.timestamp) * 1000).toLocaleTimeString(locale) : ""}</small>
         <p>{String(record(item.details).message || record(item.details).reason || "")}</p>
