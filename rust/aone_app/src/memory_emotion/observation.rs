@@ -191,9 +191,8 @@ impl MemoryWorkerQueue {
                         |item| matches!(item, MemoryWorkItem::Flush { id, .. } if *id == flush_id),
                     ) {
                         if let Some(item) = state.pending.remove(index) {
-                            state.pending_bytes = state
-                                .pending_bytes
-                                .saturating_sub(item.estimated_bytes());
+                            state.pending_bytes =
+                                state.pending_bytes.saturating_sub(item.estimated_bytes());
                         }
                     }
                 }
