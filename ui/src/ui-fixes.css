@@ -148,3 +148,23 @@ body,
   height: 0 !important;
 }
 
+
+/* Chat columns were pulled 30px up: they overlapped the title bar and left an empty band below. */
+.aone-app .layout.aone-ref-layout > .aone-side,
+.aone-app .layout.aone-ref-layout > .aone-chat-workspace,
+.aone-app .aone-chat-workspace > .aone-chat-main,
+.aone-app .aone-chat-workspace > .aone-chat-side-rail {
+  margin-top: 0 !important; /* App.jsx sets -30px inline on the side menu */
+}
+
+/* The title bar cancels exactly the 12px window padding, so the logo and close button are not cut. */
+body .aone-titlebar {
+  margin: -12px -12px 14px;
+}
+
+/* The phone-only "chats" button showed in the desktop side menu: `.nav button` beat mobile.css. */
+@media (min-width: 761px) {
+  .aone-app .nav button.aone-mobile-chats {
+    display: none !important;
+  }
+}
