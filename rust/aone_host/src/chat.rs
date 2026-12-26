@@ -2,7 +2,6 @@
 //! registry → per-session FIFO → context → provider gateway → exactly-one terminal event.
 use crate::brain_reflection::{ModelReflector, ReflectionTurn};
 use crate::chat_tools::{Approver, ToolContext, ToolFactory};
-use base64::Engine as _;
 use aone_app::brain::{BrainSettings, PromptRouteInfo, PromptRouteKind, UserNameReader};
 use aone_app::brain_runtime::BrainHandle;
 use aone_app::cancel::{CancelToken, Outcome, RequestRegistry};
@@ -30,6 +29,7 @@ use aone_core::telemetry::RuntimeEvent;
 use aone_core::CharacterId;
 use aone_ipc::dispatch::Dispatcher;
 use aone_ipc::envelope::{CommandRequest, IpcError, Scope};
+use base64::Engine as _;
 use serde_json::{json, Value};
 use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
