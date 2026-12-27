@@ -11,8 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          python3 -m pip install --quiet pillow
-          python3 -I .github/tmp_icon.py
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pillow
+          "$RUNNER_TEMP/venv/bin/python" -I .github/tmp_icon.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/aone_icon.png assets/aone_icon.ico ui/src-tauri/icons/icon.ico ui/src/liquid.css
