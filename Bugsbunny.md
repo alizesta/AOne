@@ -254,3 +254,24 @@
 - اعتبارسنجی UI در Workflow `52033512877` روی commit `101d4f9` موفق شد: bridge contracts، TypeScript/JavaScript typecheck، UI tests و production build همگی Pass. اجرای اولیهٔ `52033452669` به علت escape اشتباه در regex در typecheck شکست خورد؛ regex اصلاح شد و اجرای بعدی موفق شد.
 - مستندات رسمی Gemini Helium می‌گوید API دارای `thinkingLevel` است و سطوح `MINIMAL/LOW/MEDIUM/HIGH/XHIGH` را می‌پذیرد؛ مقدار پیش‌فرض `HIGH` است. وقتی Kira در effort picker گزینهٔ «پیش‌فرض» را نگه می‌دارد، کد پارامتر را حذف می‌کند و در نتیجه default خود Provider اعمال می‌شود. این می‌تواند روی latency اثر بگذارد، اما تا ثبت trace مدل/route و زمان اولین token، علت انحصاری کندی فرض نمی‌شود.
 - از تغییر آزمایشی default به `MEDIUM` صرف‌نظر شد تا انتخاب پیش‌فرض Helium بدون اجازهٔ مالک override نشود؛ انتخاب‌های صریح effort همچنان دست‌نخورده‌اند. `Gemini Provider Reliability` با شناسهٔ `52033701085` روی Windows/Linux برای HEAD فعلی در حال اجراست.
+
+## BUG-126 — تغییر سطح تلاش فکری در Chat روی Gemini Helium اعمال نمی‌شود
+
+**رفتار مشاهده‌شده:** کاربر سطح تلاش فکری Helium را در انتخاب‌گر Chat عوض می‌کند، اما رفتار/سرعت پاسخ با سطح انتخاب‌شده تغییر قابل‌مشاهده‌ای ندارد. گزارش مالک: «تلاش فکری تغییر نمی‌کنه». مورد به‌عنوان ایراد واقعی در اعمال تنظیم ثبت شده؛ هنوز با trace یک درخواست واقعی اثبات نشده که Provider چه `thinkingLevel` دریافت کرده است.
+
+**یافتهٔ اولیهٔ سورس (مسیر مشکوک):**
+- `ui/src/chat/effort-picker.js` برای `gemini-helium` سطوح `minimal/low/medium/high/xhigh` را پیشنهاد می‌دهد و `pickModel` انتخاب را از طریق `providers.set_model_pref` در `priority=9001..9005` ذخیره می‌کند؛ مقدار `0` حالت Default است.
+- `rust/aone_host/src/model_commands.rs::chat_fallback_models` اولویت مدل انتخاب‌شده را می‌خواند و با فراخوانی `aone_providers::gemini::set_picked_thinking`، سطح تلاش فکری را به Adapter مدل منتقل می‌کند.
+- در `rust/aone_host/src/bootstrap.rs` فراخوانی `chat_fallback_models` فقط در شاخهٔ بدون Manual Route و با فعال بودن Failover انجام می‌شود. شاخهٔ `manual_pinned` و شاخهٔ `failover_enabled=false` این فراخوانیِ دارای side effect را دور می‌زنند. در این حالت ممکن است سطح ذخیره‌شده در Catalog به `PICKED_THINKING` نرسد و Helium با تنظیم دیگری یا Default خود Provider اجرا شود.
+- Adapter در `rust/aone_providers/src/gemini.rs` فقط وقتی مقدار انتخاب‌شده دقیقاً با مدل درخواست تطبیق کند `generationConfig.thinkingConfig` را اضافه می‌کند؛ در نبود مقدار منطبق، Helium به‌طور پیش‌فرض `HIGH` اجرا می‌شود.
+
+**باقی‌مانده:**
+- انتقال انتخاب effort به یک مسیر صریح و بدون side effect در ساخت Planner/Route؛ اعمال مستقل از `manual_route_id` و `failover_enabled`، بدون تغییر دادن اولویت/انتخاب Route کاربر.
+- تست Rust برای تمام ترکیب‌های Manual Route روشن/خاموش، Failover روشن/خاموش، Default و پنج سطح effort؛ اثبات اینکه درخواست Helium دقیقاً `MINIMAL/LOW/MEDIUM/HIGH/XHIGH` یا در حالت Default بدون override ارسال می‌شود.
+- تست UI برای تغییر سطح، تغییر مدل، reload انتخاب‌گر و persistence اولویت مدل؛ اطمینان از اینکه وضعیت نمایشی با مقدار ذخیره‌شده و پارامتر درخواست یکی است.
+- ثبت telemetry امن شامل model ID، effort مؤثر و منشأ آن (owner-picked / provider-default) بدون prompt، متن گفتگو یا کلید؛ یک درخواست واقعی Helium را با correlation ID بررسی کنید.
+- با تست واقعی تأیید شود LOW/MEDIUM زمان اولین token و زمان تکمیل را کاهش می‌دهند، بدون ادعای بهبود قبل از اندازه‌گیری.
+
+**معیار بستن:** سطح انتخاب‌شده در همهٔ حالات Routing دقیقاً به درخواست همان مدل می‌رسد؛ Default عمداً هیچ override نمی‌فرستد؛ UI، Catalog و payload با هم سازگارند؛ regressionهای Rust/UI و یک تست runtime موفق‌اند.
+
+**وضعیت:** `[ ]` باز؛ فعلاً فقط ثبت و ردیابی مسیر مشکوک انجام شده و کد این باگ هنوز اصلاح نشده است.
