@@ -1,0 +1,21 @@
+name: apply-game-patch
+on:
+  push:
+    branches: [new-main]
+    paths: [.github/workflows/apply-game-patch.yml]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -I .github/tmp_game.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rust/aone_host/src/live_tool_port.rs rust/aone_voice_live_bridge/src/transport.rs
+          git commit -m "Live: identify the game and characters instead of asking" -m "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+          Claude-Session: https://claude.ai/code/session_01KTVDCAJzrbUcAEuT7XS2CE"
+          git pull --rebase origin new-main
+          git push origin HEAD:new-main
