@@ -930,6 +930,7 @@ fn create_tool_setup(
             input_lease.clone(),
         )
         .with_standing_access(standing.clone())
+        .with_elements(crate::desktop::element_backend(&desktop_kill))
         .with_web_search(Arc::new(move || {
             search_settings.get("web_search", None).ok().and_then(|value| value.as_bool()).unwrap_or(true)
         }));

@@ -413,10 +413,12 @@ impl PortLiveExecutor {
             Some(port) if port.specs().iter().any(|spec| spec.name == name) => {
                 let call = ToolCall { id: id.to_owned(), name: name.to_owned(), arguments: args.clone() };
                 // Timed per tool, so slow voice actions show in aone_telemetry_logs.
+                let started = Instant::now();
                 let timed: Result<_, ()> = aone_app::telemetry_runtime::measure_result("live_tool", name, None, Vec::new(), || {
                     let result = port.execute(&call, &cancel);
                     Ok(result)
                 });
+                crate::timing::record(format!("live tool: {name}"), started.elapsed());
                 timed.ok()
             }
             _ => None,
