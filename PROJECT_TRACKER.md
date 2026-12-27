@@ -99,3 +99,4 @@ Reviewed files are listed here so no agent re-reads them.
 - Owner request 2026-12-26: Piper removed (backend, install script, UI option). Offline voice keeps ASR; spoken replies need Gemini Cloud TTS. Stored "piper" settings map to cloud_wav; settings schema unchanged.
 - emotional_engine (part 2): memory, learning, persistence reviewed; no change needed. Review fixes (not removals) were ported to `main` 2026-12-27.
 - emotional_engine (part 3): engine core, transitions, behavior/prompt policy, character state, snapshot, self-model reviewed. Fixed: the self-model evidence ledger (128) filled up after repeated tool use and then rejected every later tool observation.
+- emotional_engine (part 4) + checkpoint store: self_awareness, aggregate snapshot, restore reviewed. Fixed: the emotion SQLite journal kept 4096 full copies of the state (never read), bloating the file checked on every turn (now 64, old stores compacted once); each save validated the aggregate twice.
