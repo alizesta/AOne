@@ -76,14 +76,16 @@ export function MoodString({ emotion, level = 0.5 }) {
     resize();
 
     const tick = now => {
+      raf = window.requestAnimationFrame(tick);
+      // About 30 fps is smooth for this string and halves its GPU cost while a game runs.
+      if (now - last < 30) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (!reduceMotion) clock += dt;
       current = blendProfile(current, targetRef.current, dt);
       frame += 1;
-      if (frame % 90 === 0) readColor();
+      if (frame % 45 === 0) readColor();
       drawString(ctx, width, height, current, reduceMotion ? 0.4 : clock, color);
-      raf = window.requestAnimationFrame(tick);
     };
     raf = window.requestAnimationFrame(tick);
     return () => {
