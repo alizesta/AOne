@@ -25,7 +25,7 @@
 | BUG-123 | Major | [~] | امکان تعویض تب هنگام تولید پاسخ |
 | BUG-124 | Major | [~] | تولید و به‌روزرسانی خودکار عنوان تب بر اساس موضوع گفتگو |
 | BUG-125 | Major | [~] | تأخیر پاسخ، خطای بسته‌شدن درخواست و توضیح فنی بدون شواهد |
-| BUG-126 | Major | [ ] | سطح تلاش فکری در Gemini Helium در هیچ حالت تغییر نمی‌کند |
+| BUG-126 | Major | [ ] | تغییر سطح تلاش فکری برای هیچ‌یک از مدل‌ها اعمال نمی‌شود |
 
 ## BUG-044 — Self-Observation و چرخهٔ عمر Host/Bootstrap
 
@@ -256,23 +256,23 @@
 - مستندات رسمی Gemini Helium می‌گوید API دارای `thinkingLevel` است و سطوح `MINIMAL/LOW/MEDIUM/HIGH/XHIGH` را می‌پذیرد؛ مقدار پیش‌فرض `HIGH` است. وقتی Kira در effort picker گزینهٔ «پیش‌فرض» را نگه می‌دارد، کد پارامتر را حذف می‌کند و در نتیجه default خود Provider اعمال می‌شود. این می‌تواند روی latency اثر بگذارد، اما تا ثبت trace مدل/route و زمان اولین token، علت انحصاری کندی فرض نمی‌شود.
 - از تغییر آزمایشی default به `MEDIUM` صرف‌نظر شد تا انتخاب پیش‌فرض Helium بدون اجازهٔ مالک override نشود؛ انتخاب‌های صریح effort همچنان دست‌نخورده‌اند. `Gemini Provider Reliability` با شناسهٔ `52033701085` روی Windows/Linux برای HEAD فعلی در حال اجراست.
 
-## BUG-126 — سطح تلاش فکری در Gemini Helium در هیچ حالت تغییر نمی‌کند
+## BUG-126 — تغییر سطح تلاش فکری برای هیچ‌یک از مدل‌ها اعمال نمی‌شود
 
-**رفتار مشاهده‌شده / دامنه:** طبق اصلاح توضیح مالک، مشکل محدود به یک مسیر Chat، Manual Route یا حالت Failover نیست؛ در استفاده از مدل Gemini Helium به‌طور کلی، تغییر سطح تلاش فکری اثر نمی‌کند. انتخاب سطح از UI نباید صرفاً ظاهری باشد و باید به پارامتر مؤثر درخواست Helium برسد. هنوز با trace درخواست واقعی اثبات نشده که Provider چه `thinkingLevel` دریافت کرده است.
+**رفتار مشاهده‌شده / دامنه:** طبق اصلاح توضیح مالک، مشکل محدود به یک مسیر Chat، Manual Route یا حالت Failover نیست؛ در استفاده از مدل Provider مدل به‌طور کلی، تغییر سطح تلاش فکری اثر نمی‌کند. انتخاب سطح از UI نباید صرفاً ظاهری باشد و باید به پارامتر مؤثر درخواست مدل برسد. هنوز با trace درخواست واقعی اثبات نشده که Provider چه `thinkingLevel` دریافت کرده است.
 
 **یافتهٔ اولیهٔ سورس (مسیر مشکوک):**
-- `ui/src/chat/effort-picker.js` برای `gemini-helium` سطوح `minimal/low/medium/high/xhigh` را پیشنهاد می‌دهد و `pickModel` انتخاب را از طریق `providers.set_model_pref` در `priority=9001..9005` ذخیره می‌کند؛ مقدار `0` حالت Default است.
+- `ui/src/chat/effort-picker.js` برای `gemini-مدل` سطوح `minimal/low/medium/high/xhigh` را پیشنهاد می‌دهد و `pickModel` انتخاب را از طریق `providers.set_model_pref` در `priority=9001..9005` ذخیره می‌کند؛ مقدار `0` حالت Default است.
 - `rust/aone_host/src/model_commands.rs::chat_fallback_models` اولویت مدل انتخاب‌شده را می‌خواند و با فراخوانی `aone_providers::gemini::set_picked_thinking`، سطح تلاش فکری را به Adapter مدل منتقل می‌کند.
-- در `rust/aone_host/src/bootstrap.rs` فراخوانی `chat_fallback_models` فقط در شاخهٔ بدون Manual Route و با فعال بودن Failover انجام می‌شود. شاخهٔ `manual_pinned` و شاخهٔ `failover_enabled=false` این فراخوانیِ دارای side effect را دور می‌زنند. در این حالت ممکن است سطح ذخیره‌شده در Catalog به `PICKED_THINKING` نرسد و Helium با تنظیم دیگری یا Default خود Provider اجرا شود.
-- Adapter در `rust/aone_providers/src/gemini.rs` فقط وقتی مقدار انتخاب‌شده دقیقاً با مدل درخواست تطبیق کند `generationConfig.thinkingConfig` را اضافه می‌کند؛ در نبود مقدار منطبق، Helium به‌طور پیش‌فرض `HIGH` اجرا می‌شود.
+- در `rust/aone_host/src/bootstrap.rs` فراخوانی `chat_fallback_models` فقط در شاخهٔ بدون Manual Route و با فعال بودن Failover انجام می‌شود. شاخهٔ `manual_pinned` و شاخهٔ `failover_enabled=false` این فراخوانیِ دارای side effect را دور می‌زنند. در این حالت ممکن است سطح ذخیره‌شده در Catalog به `PICKED_THINKING` نرسد و مدل با تنظیم دیگری یا Default خود Provider اجرا شود.
+- Adapter در `rust/aone_providers/src/gemini.rs` فقط وقتی مقدار انتخاب‌شده دقیقاً با مدل درخواست تطبیق کند `generationConfig.thinkingConfig` را اضافه می‌کند؛ در نبود مقدار منطبق، مدل به‌طور پیش‌فرض `HIGH` اجرا می‌شود.
 
 **باقی‌مانده:**
-- ردیابی سرتاسری انتخاب effort برای تمام مسیرهای استفاده از Gemini Helium؛ انتقال آن به یک مسیر صریح و بدون side effect در ساخت Planner/Route، مستقل از `manual_route_id` و `failover_enabled` و بدون تغییر دادن اولویت/انتخاب Route کاربر.
-- تست Rust برای تمام ترکیب‌های Manual Route روشن/خاموش، Failover روشن/خاموش، Default و پنج سطح effort؛ اثبات اینکه درخواست Helium دقیقاً `MINIMAL/LOW/MEDIUM/HIGH/XHIGH` یا در حالت Default بدون override ارسال می‌شود.
+- ردیابی سرتاسری انتخاب effort برای تمام مسیرهای استفاده از Provider مدل؛ انتقال آن به یک مسیر صریح و بدون side effect در ساخت Planner/Route، مستقل از `manual_route_id` و `failover_enabled` و بدون تغییر دادن اولویت/انتخاب Route کاربر.
+- تست Rust برای تمام ترکیب‌های Manual Route روشن/خاموش، Failover روشن/خاموش، Default و پنج سطح effort؛ اثبات اینکه درخواست مدل دقیقاً `MINIMAL/LOW/MEDIUM/HIGH/XHIGH` یا در حالت Default بدون override ارسال می‌شود.
 - تست UI برای تغییر سطح، تغییر مدل، reload انتخاب‌گر و persistence اولویت مدل؛ اطمینان از اینکه وضعیت نمایشی با مقدار ذخیره‌شده و پارامتر درخواست یکی است.
-- ثبت telemetry امن شامل model ID، effort مؤثر و منشأ آن (owner-picked / provider-default) بدون prompt، متن گفتگو یا کلید؛ یک درخواست واقعی Helium را با correlation ID بررسی کنید.
+- ثبت telemetry امن شامل model ID، effort مؤثر و منشأ آن (owner-picked / provider-default) بدون prompt، متن گفتگو یا کلید؛ یک درخواست واقعی مدل را با correlation ID بررسی کنید.
 - با تست واقعی تأیید شود LOW/MEDIUM زمان اولین token و زمان تکمیل را کاهش می‌دهند، بدون ادعای بهبود قبل از اندازه‌گیری.
 
-**معیار بستن:** سطح انتخاب‌شده در تمام مسیرهای استفاده از Gemini Helium دقیقاً به درخواست همان مدل می‌رسد؛ Default عمداً هیچ override نمی‌فرستد؛ UI، Catalog و payload با هم سازگارند؛ regressionهای Rust/UI و تست runtime موفق‌اند.
+**معیار بستن:** سطح انتخاب‌شده در تمام مسیرهای استفاده از Provider مدل دقیقاً به درخواست هر مدل می‌رسد؛ Default عمداً هیچ override نمی‌فرستد؛ UI، Catalog و payload با هم سازگارند؛ regressionهای Rust/UI و تست runtime موفق‌اند.
 
 **وضعیت:** `[ ]` باز؛ فعلاً فقط ثبت و ردیابی مسیر مشکوک انجام شده و کد این باگ هنوز اصلاح نشده است.
