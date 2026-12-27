@@ -368,10 +368,21 @@ fn level_config(model: &str, level: &str) -> Value {
     }
 }
 
+/// AOne's default for interactive Helium chat is MEDIUM rather than the provider's HIGH default.
+fn default_thinking_config(model: &str) -> Option<Value> {
+    model
+        .trim()
+        .eq_ignore_ascii_case("gemini-helium")
+        .then(|| json!({"thinkingLevel": "MEDIUM"}))
+}
+
 /// Choose a thinking control supported by the selected Gemini model generation.
 fn minimal_thinking_config(model: &str) -> Option<Value> {
     let model = model.trim().to_ascii_lowercase();
-    if model == "gemini-flash-lite-latest" || model.starts_with("gemini-3.5-flash-lite") {
+    if model.starts_with("gemini-helium") {
+        // Helium explicitly supports MINIMAL for latency-sensitive and bounded chat turns.
+        Some(json!({"thinkingLevel": "MINIMAL"}))
+    } else if model == "gemini-flash-lite-latest" || model.starts_with("gemini-3.5-flash-lite") {
         // Gemini 3.5 Flash-Lite defaults to MINIMAL. Omitting the explicit level also avoids
         // requiring thought signatures that this adapter does not preserve in tool history.
         None
@@ -777,11 +788,13 @@ impl ModelProvider for GeminiProvider {
             let decls: Vec<Value> = tools.iter().map(gemini_function_declaration).collect();
             body["tools"] = json!([{"functionDeclarations": decls}]);
         }
-        let thinking = picked_thinking_config(&model).or_else(|| {
-            (q.minimal_thinking || route.minimal_thinking)
-                .then(|| minimal_thinking_config(&model))
-                .flatten()
-        });
+        let thinking = picked_thinking_config(&model)
+            .or_else(|| {
+                (q.minimal_thinking || route.minimal_thinking)
+                    .then(|| minimal_thinking_config(&model))
+                    .flatten()
+            })
+            .or_else(|| default_thinking_config(&model));
         if let Some(thinking_config) = thinking {
             body["generationConfig"] = json!({"thinkingConfig": thinking_config});
         }
@@ -1396,5 +1409,8 @@ mod picked_thinking_tests {
         assert_eq!(picked_thinking_config("gemini-flash-lite-latest"), None);
         set_picked_thinking(None);
         assert_eq!(level_config("gemini-2.5-flash", "LOW"), json!({"thinkingBudget": 1024}));
+        assert_eq!(default_thinking_config("gemini-helium"), Some(json!({"thinkingLevel": "MEDIUM"})));
+        assert_eq!(default_thinking_config("gemini-4-hydrogen"), None);
+        assert_eq!(minimal_thinking_config("gemini-helium"), Some(json!({"thinkingLevel": "MINIMAL"})));
     }
 }
