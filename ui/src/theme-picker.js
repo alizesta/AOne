@@ -35,13 +35,12 @@ export function installThemePicker(doc = document) {
   icon.setAttribute("aria-hidden", "true");
   const text = doc.createElement("span");
   toggle.append(icon, text);
-  // The portrait follows the theme; the old picture stays until both files exist.
+  // The portrait follows the theme.
   const paintPortrait = () => {
     const image = doc.querySelector(".aone-identity-portrait");
     const wanted = `/avatars/aone-${isDark() ? "dark" : "light"}.jpg`;
     if (!image || image.dataset.wanted === wanted) return;
     image.dataset.wanted = wanted;
-    image.onerror = () => { image.onerror = null; image.src = "/avatars/kira.jpg"; };
     image.src = wanted;
   };
   const paintToggle = () => {
