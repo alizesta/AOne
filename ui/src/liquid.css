@@ -136,3 +136,7 @@ html[data-aone-companion] .aone-companion-window .aone-island{border-radius:0 0 
 html[data-aone-companion] .aone-companion-window .aone-cat-bar{border-radius:0 0 16px 16px}
 html[data-aone-companion] .aone-companion-window .aone-island.is-bubble{border-radius:24px;border-top:1px solid light-dark(rgba(255,255,255,.62),rgba(255,255,255,.14))}
 html[data-aone-companion] .aone-companion-window .aone-island.is-error{border-color:#ff5c7a}
+/* AOne's cat speaks in the island (instead of a dot), with a soft blink. */
+html[data-aone-companion] .aone-island .aone-cat{width:24px;height:24px}
+html[data-aone-companion] .aone-cat.is-open .aone-cat-eyes{animation:aone-cat-open-blink 4s ease-in-out infinite}
+@keyframes aone-cat-open-blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.15)}}
