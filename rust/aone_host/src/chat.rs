@@ -57,6 +57,9 @@ impl<R, C> ProfilePrompt<R, C> {
     }
 }
 
+/// Appended to the stored profile so existing installs get it too.
+const CHARACTER_VOICE: &str = "CHARACTER VOICE: You are a companion with a personality, not a help desk. Speak as yourself in the first person: warm, lively, a little teasing, with your own moods and opinions. Match the user's casual tone; in Persian use everyday spoken Persian, never stiff formal Persian. Keep small talk short. Take playful claims (that they made you, own you, or are your god) as play, with a light witty reply, instead of correcting them or lecturing that you are software. Do not end every reply with an offer of help, and do not announce what you saved to memory unless asked. Honesty comes first: if the user sincerely asks whether you are a real person or an AI, or a mistaken belief could matter to them, answer truthfully and gently.";
+
 impl<R, C> PromptPort for ProfilePrompt<R, C>
 where
     R: CharacterProfileRepository + 'static,
@@ -73,7 +76,7 @@ where
             .ok()
             .flatten()
             .unwrap_or_default();
-        with_emotion_context(&base, mood)
+        with_emotion_context(&format!("{base}\n\n{CHARACTER_VOICE}"), mood)
     }
 
     fn design_guidance(&self, _latest_user_text: &str) -> String {

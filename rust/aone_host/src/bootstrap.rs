@@ -644,6 +644,8 @@ fn build_gateway_and_planner(
                 ..Default::default()
             },
         );
+        // Also hands the picked thinking effort to the adapter, so it runs for every route mode (BUG-126).
+        let fallbacks = crate::model_commands::chat_fallback_models(&catalog_dir);
         if manual_pinned {
             routed
         } else {
@@ -666,7 +668,7 @@ fn build_gateway_and_planner(
                 // one configured route has nowhere to go on a 503 or quota error
                 aone_chat::route::with_fallback_models(
                     ordered,
-                    &crate::model_commands::chat_fallback_models(&catalog_dir),
+                    &fallbacks,
                 )
             }
         }
