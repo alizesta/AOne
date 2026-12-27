@@ -1,0 +1,21 @@
+name: apply-live-patch
+on:
+  push:
+    branches: [new-main]
+    paths: [.github/workflows/apply-live-patch.yml]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -I .github/tmp_live.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ui/src/chat/ChatWorkspace.jsx ui/src/liquid.css rust/aone_host/src/device.rs
+          git commit -m "Live: show turns in chat, low thinking for the Live model, calm seeing eyes" -m "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+          Claude-Session: https://claude.ai/code/session_01KTVDCAJzrbUcAEuT7XS2CE"
+          git pull --rebase origin new-main
+          git push origin HEAD:new-main
