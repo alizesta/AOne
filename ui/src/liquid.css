@@ -155,3 +155,14 @@ html[data-aone-companion] .aone-companion-window .aone-cat.is-seeing ellipse{fil
 .aone-chat-card .aone-composer{align-items:flex-end;gap:8px;padding:9px}
 .aone-chat-card .aone-composer textarea{resize:none;box-sizing:border-box;min-height:38px;padding:8px 10px;line-height:22px;margin:0;align-self:center}
 .aone-chat-card .aone-effort{padding-inline:12px;margin-top:4px}
+/* Code blocks in chat. */
+.aone-chat-card .aone-code{margin:6px 0;border-radius:12px;overflow:hidden;background:light-dark(rgba(40,44,60,.07),rgba(0,0,0,.45));text-align:left}
+.aone-chat-card .aone-code__head{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 2px 12px;font-size:.68rem;opacity:.75}
+.aone-chat-card .aone-code__head button{display:inline-grid;place-items:center;width:28px;height:28px;border:0;background:none;color:inherit;cursor:pointer}
+.aone-chat-card .aone-code pre{margin:0;padding:4px 12px 10px;overflow-x:auto;font:.76rem/1.6 ui-monospace,Consolas,monospace}
+/* Technical details: a clear, full-width button above the error list. */
+.aone-app .aone-help .aone-help__details{flex:0 0 auto}
+.aone-app .aone-help .aone-help__details>summary{display:flex;align-items:center;justify-content:space-between;min-height:36px;cursor:pointer;font-weight:600;list-style:none;user-select:none}
+.aone-app .aone-help .aone-help__details>summary::-webkit-details-marker{display:none}
+.aone-app .aone-help .aone-help__details>summary::after{content:"▾";font-size:1rem}
+.aone-app .aone-help .aone-help__details[open]>summary::after{content:"▴"}
