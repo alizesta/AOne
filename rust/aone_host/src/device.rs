@@ -718,10 +718,14 @@ mod voice_config_tests {
 
 /// Screen text is free-form, so drop anything that looks like a key and bound its length.
 fn safe_report(message: &str) -> String {
+    // The token follows "Bearer" as its own word, so that word is hidden too.
+    let mut after_bearer = false;
     let words: Vec<&str> = message
         .split_whitespace()
         .map(|word| {
-            let secret = ["AIza", "sk-", "key=", "Bearer"].iter().any(|mark| word.contains(mark));
+            let secret = after_bearer
+                || ["AIza", "sk-", "key=", "Bearer"].iter().any(|mark| word.contains(mark));
+            after_bearer = word.ends_with("Bearer");
             if secret { "[redacted]" } else { word }
         })
         .collect();
@@ -1849,5 +1853,15 @@ mod asr_host_resolution_tests {
         )
         .unwrap_err();
         assert_eq!(error.code, "voice.configuration");
+    }
+}
+
+#[cfg(test)]
+mod safe_report_tests {
+    #[test]
+    fn the_token_after_bearer_is_hidden() {
+        let report = super::safe_report("401 Authorization: Bearer abc.def-123 refused");
+        assert!(!report.contains("abc.def-123"));
+        assert!(report.ends_with("refused"));
     }
 }
