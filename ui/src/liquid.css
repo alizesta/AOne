@@ -121,3 +121,18 @@ html,body{background:light-dark(#dfe3ec,#000000)}
 /* The performance recorder stays reachable with Ctrl+Alt+Shift+P; its button is hidden. */
 .aone-app .aone-performance-trigger{display:none!important}
 .aone-app .aone-perf-strip{height:0!important;margin:0!important;overflow:visible!important}
+/* Island mode in the same iOS liquid glass. The window is see-through, so the glass is painted:
+   a soft tint, a bright rim at the top edge and a sheen, without blurring the desktop behind. */
+html[data-aone-companion] .aone-companion-window :is(.aone-island,.aone-cat-bar){
+  background:
+    linear-gradient(180deg,light-dark(rgba(255,255,255,.34),rgba(255,255,255,.10)),transparent 46%),
+    radial-gradient(120% 140% at 100% 0%,light-dark(rgba(236,214,176,.30),rgba(163,32,63,.30)),transparent 55%),
+    light-dark(rgba(223,227,236,.82),rgba(8,8,10,.78));
+  border:1px solid light-dark(rgba(255,255,255,.62),rgba(255,255,255,.14));border-top:0;
+  box-shadow:inset 0 -1.5px 1px light-dark(rgba(255,255,255,.85),rgba(255,255,255,.18)),inset 0 0 14px light-dark(rgba(255,255,255,.34),rgba(255,255,255,.05)),0 8px 22px rgba(0,0,0,.24);
+  color:light-dark(#2b2c34,#f2f2f4);text-shadow:none;
+}
+html[data-aone-companion] .aone-companion-window .aone-island{border-radius:0 0 28px 28px;margin-inline:2px}
+html[data-aone-companion] .aone-companion-window .aone-cat-bar{border-radius:0 0 16px 16px}
+html[data-aone-companion] .aone-companion-window .aone-island.is-bubble{border-radius:24px;border-top:1px solid light-dark(rgba(255,255,255,.62),rgba(255,255,255,.14))}
+html[data-aone-companion] .aone-companion-window .aone-island.is-error{border-color:#ff5c7a}
