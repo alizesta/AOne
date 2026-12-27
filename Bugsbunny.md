@@ -20,6 +20,7 @@
 | BUG-112 | Moderate | [~] | خروج امن Kira هنگام Update |
 | BUG-119 | Critical | [~] | نابینایی Live با وجود Eye فعال، Vision routing و Tool terminal state |
 | BUG-120 | Major | [~] | حافظهٔ بلندمدت گزینشی و بازیابی بین گفتگوها |
+| BUG-128 | Major | [~] | بازیابی ترکیبی Memory، مقیاس‌پذیری و بودجهٔ زمانی مسیر Chat |
 | BUG-121 | Major | [~] | خطای Gemini 400 INVALID_ARGUMENT در پیام‌های مربوط به نام |
 | BUG-122 | Moderate | [~] | نشانگر دائمی وضعیت Real-time Vision در Island |
 | BUG-123 | Major | [~] | امکان تعویض تب هنگام تولید پاسخ |
@@ -124,7 +125,7 @@
 
 **هدف محصول:** حافظهٔ Kira باید بین گفتگوهای مختلف همان شخصیت مشترک باشد، اما به معنی ذخیرهٔ متن کامل همهٔ گفتگوها نیست. تاریخچهٔ کامل در مالک Chat و دیتابیس Chat باقی می‌ماند؛ Memory فقط اطلاعات ماندگار و گزینش‌شده را نگه می‌دارد: هویت و ترجیحات پایدار، علایق و محدودیت‌ها، اهداف و تصمیم‌های مهم، رویدادها و وعده‌های زمان‌دار، و خلاصهٔ فشردهٔ موضوعات واقعاً مهم. احوال‌پرسی، تکرار، small talk و جزئیات گذرا نباید به‌عنوان خاطرهٔ پایدار ثبت شوند.
 
-**وضعیت کد و تغییرات اخیر:** مخزن Memory با `character_id` scope می‌شود و Store پایدار SQLite دارد؛ Conversation ID نباید مرز حافظهٔ بلندمدت باشد. پیام‌های commit‌شده از طریق `ObservingStore` به Worker صف‌شده فرستاده می‌شوند و استخراج فعلی در `memory_engine::ingest::observe_message` عمدتاً rule-based است. `memory_engine/src/lifecycle.rs` منطق خلاصهٔ extractive و SummaryRecord دارد، اما اتصال کامل و خودکار آن به چرخهٔ واقعی Chat باید اثبات شود. واردکردن تاریخچهٔ قبلی فعلاً از صفحهٔ Memories و دکمهٔ «واردکردن تاریخچه گفتگو» انجام می‌شود؛ این مسیر دستی، صفحه‌ای و watermark-based است و نباید بهانه‌ای برای کپی‌کردن متن کامل گفتگوها در Memory شود.
+**وضعیت کد و تغییرات اخیر (بازبینی ایستای سورس 2026-12-28):** مخزن Memory با `character_id` scope می‌شود و Store پایدار SQLite دارد؛ Conversation ID نباید مرز حافظهٔ بلندمدت باشد. پیام‌های commit‌شده از طریق `ObservingStore` به Worker صف‌شده فرستاده می‌شوند و استخراج خودکار فعلی در `memory_engine::ingest::observe_message` عمدتاً rule-based است؛ مسیر ورود Fact پیشنهادی مدل نیز وجود دارد، اما اتصال خودکار آن به چرخهٔ عادی Chat در این بازبینی اثبات نشد. خلاصه‌سازی پس از تکمیل turn در مسیر Chat سیم‌کشی شده و cursor پیام‌محور دارد؛ backfill تاریخچهٔ قبلی همچنان از صفحهٔ Memories و به‌صورت دستی، bounded و watermark-based انجام می‌شود. بازیابی hybrid در موتور پیاده‌سازی شده، اما مسیر اصلی `prompt::build_block` آن را با `query_vector=None` فراخوانی می‌کند؛ بنابراین فعال بودن semantic embedding در مسیر اصلی Chat اثبات نشده است. همین تابع ابتدا تا ۱۰هزار Fact و در مسیر query تا ۱۰هزار Summary می‌خواند؛ این full-scan با هدف retrieval مستقل از اندازهٔ کل حافظه تعارض دارد. این یافته‌ها از خواندن سورس‌اند؛ تست یا benchmark اجرا نشده است.
 
 در Commitهای `670b67a8d03ac4cf6fd63b64d464cf63ae079c50` و `5e05594994e7165bfdf1237c51d390b306400d99` خواندن Memory پیش از ساخت Prompt با `flush_observations()` همگام شده و چند الگوی نام فارسی به استخراج اضافه شده‌اند؛ تست‌های regression نیز اضافه شده‌اند، اما اجرا نشده‌اند و Pass بودنشان تأیید نشده است.
 
@@ -139,10 +140,35 @@
 - Backfill تاریخچهٔ قدیمی انتخابی، bounded، resumable و idempotent باشد و از همان pipeline گزینش/خلاصه‌سازی استفاده کند. اجرای گسترده نباید تمام متن گفتگوها را به Memory منتقل کند.
 - تست persistence بعد از restart، چت جدید، correction، forget، backfill، queue overflow، worker panic و isolation شخصیت اجرا شوند.
 
+- رویدادهای مهم Vision/Game به‌صورت Event/Moment ساختاریافته (خلاصهٔ معنایی، زمان، session/game context، منبع و confidence) قابل ثبت و بازیابی باشند؛ فریم خام یا جریان پیوستهٔ تصویر به‌عنوان خاطره ذخیره نشود. تکرار رویدادها idempotent باشد و کاربر بتواند آن‌ها را اصلاح یا فراموش کند.
 **معیار بستن:** اطلاعات ماندگار صریحاً اعلام‌شده در یک چت، پس از تکمیل ذخیره‌سازی در چت دیگر همان شخصیت قابل بازیابی باشد؛ فقط facts/events/summaries گزینش‌شده در Memory ذخیره شوند و متن کامل گفتگوها وارد Memory نشود؛ مکالمات عادی خاطرهٔ بی‌ارزش تولید نکنند؛ رویدادها با تاریخ/انقضا مدیریت شوند؛ اصلاح و Forget درست عمل کنند؛ retrieval محدود و مرتبط باشد؛ تمام failureهای حافظه قابل مشاهده و قابل بازیابی باشند.
 
 - 2026-12-25 (Claude): نام کاربر در گفتگوی دیگر نمی‌ماند چون ذخیره فقط به الگوهای متنی وابسته بود. ابزار `aone_remember` (`rust/aone_host/src/memory_tool.rs`) به مدل متنی و Live اضافه شد و در همان حافظهٔ موجود می‌نویسد. نیازمند آزمون روی ویندوز.
 
+## BUG-128 — بازیابی ترکیبی Memory، مقیاس‌پذیری و بودجهٔ زمانی مسیر Chat
+
+**رفتار/ریسک مشاهده‌شده در بازبینی سورس 2026-12-28:** موتور Memory دارای retrieval ترکیبی متنی/برداری است، اما مسیر اصلی ساخت حافظهٔ پرامپت از `build_block` به `build_block_hybrid` با `query_vector=None` می‌رسد؛ بنابراین مسیر واقعی Chat از semantic embedding استفاده نمی‌کند، حتی اگر API بازیابی برداری در موتور موجود باشد. همچنین `memory_engine/src/prompt/build.rs` پیش از انتخاب نتایج، `store.list_facts(character_id, false, 10_000)` را اجرا می‌کند و برای Summaryها نیز تا ۱۰هزار مورد می‌خواند و سپس در حافظه رتبه‌بندی می‌کند. این الگو با هدف هزینهٔ retrieval مستقل از کل اندازهٔ حافظه ناسازگار است و در corpus بزرگ می‌تواند latency و حافظهٔ مصرفی را بالا ببرد. در همان مسیر، deadline سراسری برای ساخت context مشاهده نشد؛ مهلت 25ms مربوط به flush صف observation است و نباید به‌عنوان deadline کل retrieval تعبیر شود.
+
+**یافته‌های تکمیلی:**
+- `retrieve_hybrid` در لایهٔ Store، متن/بردار و RRF را پشتیبانی می‌کند؛ اتصال embedding باید در مسیر واقعی Chat و Gemini Live بررسی و اثبات شود، نه صرفاً در تست مستقل موتور.
+- مرحلهٔ prompt building نتایج بازیابی را دوباره با فهرست کامل Factها تطبیق می‌دهد؛ API بازیابی باید رکوردهای لازم را مستقیم برگرداند تا full scan و materialization غیرضروری حذف شود.
+- رتبه‌بندی Summaryها نیز باید از index/query محدود و pagination یا top-k استفاده کند؛ خواندن کل Summaryها در هر نوبت مجاز نباشد.
+- مسیر بدون query و پیام‌های غیرنیازمند recall باید ارزان باقی بماند؛ identity facts پین‌شده باید با query plan محدود و index-backed انتخاب شوند.
+- در `rust/aone_host/src/memory.rs` تابع `who()` در سورس بررسی‌شده فقط شناسهٔ `kira` را می‌پذیرد، در حالی که Memory Engine شناسه‌های `kira`، `ren` و `mika` را پشتیبانی می‌کند. قرارداد Host/IPC باید با دامنهٔ شخصیت‌های فعال محصول هماهنگ شود؛ اگر Ren/Mika طبق تصمیم دامنه خارج‌اند، این مسیرها نباید به‌طور تصادفی فعال شوند و باید قرارداد single-character Avan صریح و تست شود.
+- در این بازبینی، `retrieve_with_embedding` و مسیرهای prompt به‌صورت ایستا بررسی شدند؛ هیچ benchmark، Build یا تست end-to-end اجرا نشده است. اعداد p50/p95/p99 و ادعای بهبود تا زمان اندازه‌گیری معتبر نیستند.
+
+**باقی‌مانده:**
+- مسیر واقعی Chat و Live را از query تا embedding، retrieval، reranking و prompt assembly trace کنید؛ ثابت کنید embedding مرتبط با همان query و model/index version استفاده می‌شود. در صورت unavailable/timeout یا mismatch، fallback قطعی به lexical retrieval اجرا شود.
+- API بازیابی را به queryهای index-backed و bounded تبدیل کنید؛ به‌جای `list_facts(..., 10_000)` فقط شناسه/رکورد top-k و identity facts لازم را از SQLite دریافت کنید. Summary retrieval نیز باید محدود و index-backed باشد.
+- هزینهٔ retrieval نسبت به تعداد کل خاطرات را با corpusهای ۱هزار، ۱۰هزار و ۱۰۰هزار Fact/Summary اندازه بگیرید؛ queryهای ثابت و تکرارپذیر، warm/cold cache و embedding روشن/خاموش داشته باشید. تعداد ردیف خوانده‌شده، allocations، زمان DB، زمان embedding و زمان prompt assembly جدا ثبت شوند.
+- deadline و cancellation برای کل مسیر Memory context تعریف شود؛ timeout نباید Chat را متوقف کند یا worker/صف observation را حذف کند. fallback باید آخرین snapshot پایدار یا context حداقلی امن را برگرداند و علت/مرحلهٔ deferred را telemetry کند.
+- سقف top-k، token budget و زمان retrieval مشخص و enforce شود؛ حافظهٔ نامرتبط، expired، uncertain نامناسب یا متعلق به شخصیت دیگر وارد prompt نشود.
+- تست‌های regression برای semantic hit، lexical fallback، عدم تزریق خاطرهٔ نامرتبط، شخصیت اشتباه، index version mismatch، embedding failure، timeout/cancellation، corpus بزرگ و restart اضافه و اجرا شوند.
+- `cargo test -p memory_engine` و تست‌های Host/Chat مربوط، typecheck/build لازم و benchmark روی Windows اجرا شوند؛ نتایج با commit SHA ثبت شوند.
+
+**معیار بستن:** مسیر اصلی Chat/Live واقعاً hybrid retrieval را مصرف کند و fallback قطعی داشته باشد؛ prompt building هیچ full scan با سقف ثابت ۱۰هزار ردیفی انجام ندهد؛ هزینهٔ query با افزایش corpus متناسب با top-k/index باقی بماند؛ deadline/cancellation بدون از دست‌دادن observation کار کند؛ و تست‌های regression و benchmark روی Windows با شواهد همان HEAD موفق باشند.
+
+---
 ## BUG-121 — خطای Provider با HTTP 400 / INVALID_ARGUMENT در پیام‌های مربوط به نام
 
 **رفتار مشاهده‌شده:** هنگام گفتگوی Kira دربارهٔ نام کاربر، Provider گاهی درخواست را با `HTTP 400, INVALID_ARGUMENT` رد می‌کند. یک خطای مشابه برای ابزار `screen` نیز گزارش شده است؛ هنوز ثابت نشده هر دو از یک payload یا مسیر مشترک ناشی می‌شوند. پس از خطا، Kira توضیح حدسی دربارهٔ «فیلتر امنیتی/کلمهٔ حساس» داده است؛ این توضیح هیچ شاهد فنی ندارد و نباید علت پذیرفته شود.
