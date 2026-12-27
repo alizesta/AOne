@@ -1,7 +1,7 @@
 const SAFE_HTTP_DIAGNOSTIC = /\bHTTP [1-5]\d{2}(?:, [A-Z][A-Z0-9_]{0,63}){0,2}\b/;
 // Rust includes only allowlisted Gemini request paths. Keep a second UI-side allowlist so
 // provider text, prompt content and credential-like field names never reach the chat surface.
-const SAFE_REQUEST_FIELD = /\bfield=((?:tools|contents|systemInstruction|generationConfig|safetySettings|cachedContent)[A-Za-z0-9_.\[\]]{0,150})(?=,|\s|\)|$)/;
+const SAFE_REQUEST_FIELD = /\bfield=((?:tools|contents|systemInstruction|generationConfig|safetySettings|cachedContent)[A-Za-z0-9_.\[\]]{0,150})(?=[),\s]|$)/;
 const SAFE_REQUEST_SHAPE = /\[model=([A-Za-z0-9._:-]{1,120}) turns=([umCRI]{0,256}) tools=(\d{1,3})\]/;
 const SENSITIVE_FIELD_PART = /api_?key|apikey|secret|password|token|credential|private_?key/i;
 
