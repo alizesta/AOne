@@ -908,6 +908,7 @@ fn create_tool_setup(
                 .ok_or_else(|| "screen position unknown".to_owned())?;
             Ok((frame.image, transform.screen_rect()))
         });
+        let search_settings = settings_handle.clone();
         let key_settings = settings_handle.clone();
         let keys: crate::computer_agent::KeySource = Arc::new(move || {
             key_settings
@@ -928,7 +929,10 @@ fn create_tool_setup(
             desktop_kill.clone(),
             input_lease.clone(),
         )
-        .with_standing_access(standing.clone());
+        .with_standing_access(standing.clone())
+        .with_web_search(Arc::new(move || {
+            search_settings.get("web_search", None).ok().and_then(|value| value.as_bool()).unwrap_or(true)
+        }));
         if let Some(pad) = crate::gamepad_tool::platform_backend() {
             agent = agent.with_gamepad(crate::gamepad_tool::GamepadTools::new(
                 pad,
