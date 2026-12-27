@@ -140,3 +140,5 @@ html[data-aone-companion] .aone-companion-window .aone-island.is-error{border-co
 html[data-aone-companion] .aone-island .aone-cat{width:24px;height:24px}
 html[data-aone-companion] .aone-cat.is-open .aone-cat-eyes{animation:aone-cat-open-blink 4s ease-in-out infinite}
 @keyframes aone-cat-open-blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.15)}}
+/* Seeing eyes: a calm tint, no neon glow. */
+html[data-aone-companion] .aone-companion-window .aone-cat.is-seeing ellipse{fill:light-dark(#4f7f6c,#a9cdbd);filter:none}
