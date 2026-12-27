@@ -104,3 +104,4 @@ Reviewed files are listed here so no agent re-reads them.
 - `brain.rs`, `brain/*`, `aone_host/src/brain_reflection.rs` reviewed. Fixed: "اسمت رو یادمه" was treated as a wrong user name and injected a correction note into the next prompt.
 - `aone_host/src/capture.rs` (no change) and `device.rs` reviewed. Fixed: the screen error console hid the word "Bearer" but not the token after it.
 - `aone_host/src/sqlite_store.rs` + `sqlite_store/*` reviewed. Fixed: saving one chat message was 3 separate disk commits; now one transaction.
+- `aone_host/src/settings_runtime.rs` + `settings_runtime/repository.rs` reviewed. Fixed: after returning to an earlier settings state, recovery of a corrupt file could restore an older backup instead of the previous one.
