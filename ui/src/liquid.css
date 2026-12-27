@@ -112,3 +112,9 @@ html,body{background:light-dark(#dfe3ec,#000000)}
 .aone-app .backdrop{background:
   radial-gradient(circle at 90% 4%,light-dark(rgba(236,214,176,.42),transparent),transparent 40%),
   linear-gradient(180deg,light-dark(#d3deee,#0a0a0b) 0%,light-dark(#dfe0ea,#0b0b0c) 50%,light-dark(#e8dfe0,#0c0c0d) 100%)}
+/* Daytime sidebar: same soft tone as the sky instead of a bright white slab. Night is unchanged. */
+:root:not([data-aone-contrast="high"]) .aone-app .layout .nav.aone-side.glass-surface{
+  background:light-dark(rgba(214,219,231,.55),rgba(20,20,22,.66))!important;
+  border-color:light-dark(rgba(255,255,255,.35),rgba(255,255,255,.09))!important;
+  box-shadow:0 8px 24px light-dark(rgba(70,70,95,.08),rgba(0,0,0,.45)),inset 0 1.5px 1px light-dark(rgba(255,255,255,.35),rgba(255,255,255,.12))!important;
+}
