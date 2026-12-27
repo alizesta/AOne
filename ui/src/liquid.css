@@ -4,14 +4,14 @@
 :root[data-aone-theme="dark"]{color-scheme:dark}
 /* character-theme.css sets color-scheme on the app element; it must follow the chosen theme. */
 :root[data-aone-theme] .aone-app,:root[data-aone-theme] .aone-app[data-aone-character]{color-scheme:inherit}
-html,body{background:light-dark(#e9eaee,#000000)}
+html,body{background:light-dark(#dfe3ec,#000000)}
 :root:not([data-aone-contrast="high"]) .aone-app,
 :root:not([data-aone-contrast="high"]) .aone-app[data-aone-character]{
-  --th-bg:light-dark(#e9eaee,#000000);
-  --th-panel:light-dark(rgba(250,250,252,.58),rgba(20,20,22,.66));
-  --th-raised:light-dark(rgba(253,253,255,.72),rgba(36,36,39,.72));
+  --th-bg:light-dark(#dfe3ec,#000000);
+  --th-panel:light-dark(rgba(242,243,248,.68),rgba(20,20,22,.66));
+  --th-raised:light-dark(rgba(246,247,251,.84),rgba(36,36,39,.72));
   --th-line:light-dark(rgba(60,60,67,.12),rgba(255,255,255,.10));
-  --th-text:light-dark(#1c1c1e,#f2f2f4);
+  --th-text:light-dark(#2b2c34,#f2f2f4);
   --th-muted:light-dark(#6b6b72,#9b9ba2);
   --th-neon:light-dark(#8b7650,#a3203f);
   --th-ink:#fff;
@@ -49,7 +49,7 @@ html,body{background:light-dark(#e9eaee,#000000)}
 .aone-app{
   --ios-spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1);
   --ios-line:light-dark(rgba(60,60,67,.14),rgba(235,235,245,.12));
-  --ios-card:light-dark(rgba(253,253,255,.72),rgba(28,28,30,.72));
+  --ios-card:light-dark(rgba(246,247,251,.84),rgba(28,28,30,.72));
 }
 .aone-app button{transition:transform .5s var(--ios-spring),background-color .2s,color .2s,box-shadow .25s,opacity .2s}
 .aone-app button:not(:disabled):hover{transform:scale(1.025)}
@@ -107,3 +107,8 @@ html,body{background:light-dark(#e9eaee,#000000)}
 .aone-app .aone-persona textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:110px;padding:10px 12px;border:1px solid var(--th-line);border-radius:14px;background:var(--th-raised);color:var(--th-text);font:inherit}
 .aone-app .aone-persona>div{display:flex;align-items:center;justify-content:flex-end;gap:12px}
 .aone-app .aone-persona [role="status"]{color:var(--th-muted);font-size:.85rem;margin-inline-end:auto}
+
+/* The app's own backdrop layer covers .aone-app. By day: a soft, dim-enough sky that is easy on the eyes. */
+.aone-app .backdrop{background:
+  radial-gradient(circle at 90% 4%,light-dark(rgba(236,214,176,.42),transparent),transparent 40%),
+  linear-gradient(180deg,light-dark(#d3deee,#0a0a0b) 0%,light-dark(#dfe0ea,#0b0b0c) 50%,light-dark(#e8dfe0,#0c0c0d) 100%)}
