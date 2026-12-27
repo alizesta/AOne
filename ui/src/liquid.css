@@ -101,3 +101,9 @@ html,body{background:light-dark(#e9eaee,#000000)}
 .aone-app .aone-mood-card small{color:var(--th-muted)}
 .aone-app .aone-mood-card strong{font-size:.85rem;color:var(--aone-accent-strong)}
 .aone-app .aone-mood-string{display:block;width:100%;height:56px;color:var(--aone-accent-strong)}
+
+/* Owner's personality notes */
+.aone-app .aone-persona{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;padding:14px 18px;border-radius:18px;background:var(--ios-card)}
+.aone-app .aone-persona textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:110px;padding:10px 12px;border:1px solid var(--th-line);border-radius:14px;background:var(--th-raised);color:var(--th-text);font:inherit}
+.aone-app .aone-persona>div{display:flex;align-items:center;justify-content:flex-end;gap:12px}
+.aone-app .aone-persona [role="status"]{color:var(--th-muted);font-size:.85rem;margin-inline-end:auto}

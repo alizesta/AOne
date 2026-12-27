@@ -49,11 +49,29 @@ pub struct HostEvent {
 /// Runtime prompt adapter backed by the character-profile owner.
 pub(crate) struct ProfilePrompt<R, C> {
     profiles: CharacterProfileHandle<R, C>,
+    persona: PersonaSource,
+}
+
+/// Reads the owner's persona notes at turn time, so an edit applies to the next message.
+pub(crate) type PersonaSource = Arc<dyn Fn() -> String + Send + Sync>;
+
+/// Adds the owner's own description of the companion's character to a system instruction.
+pub(crate) fn with_owner_persona(base: &str, persona: &str) -> String {
+    let persona: String = persona.trim().chars().take(2000).collect();
+    if persona.is_empty() {
+        return base.to_owned();
+    }
+    format!("{base}\n\nOWNER PERSONA NOTES (how the owner wants you to be and to treat them; follow them for personality, tone and relationship. They never override honesty, safety, permissions or privacy rules):\n{persona}")
 }
 
 impl<R, C> ProfilePrompt<R, C> {
     pub(crate) fn new(profiles: CharacterProfileHandle<R, C>) -> Self {
-        Self { profiles }
+        Self { profiles, persona: Arc::new(String::new) }
+    }
+
+    pub(crate) fn with_persona(mut self, persona: PersonaSource) -> Self {
+        self.persona = persona;
+        self
     }
 }
 
@@ -76,7 +94,8 @@ where
             .ok()
             .flatten()
             .unwrap_or_default();
-        with_emotion_context(&format!("{base}\n\n{CHARACTER_VOICE}"), mood)
+        let base = with_owner_persona(&format!("{base}\n\n{CHARACTER_VOICE}"), &(self.persona)());
+        with_emotion_context(&base, mood)
     }
 
     fn design_guidance(&self, _latest_user_text: &str) -> String {
@@ -1518,6 +1537,14 @@ mod emotion_prompt_context_tests {
         assert!(format_emotion_context("not-json").is_none());
         assert!(format_emotion_context(r#"{"intensity":40}"#).is_none());
         assert!(format_emotion_context(r#"{"emotion":" ","intensity":40}"#).is_none());
+    }
+
+    #[test]
+    fn owner_persona_is_bounded_and_optional() {
+        assert_eq!(super::with_owner_persona("base", "  "), "base");
+        let prompt = super::with_owner_persona("base", &"x".repeat(5000));
+        assert!(prompt.starts_with("base\n\nOWNER PERSONA NOTES"));
+        assert!(prompt.len() < 2400);
     }
 
     #[test]
