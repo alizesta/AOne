@@ -830,7 +830,8 @@ const REACT_SETTLE: Duration = Duration::from_millis(1_500);
 const REACT_PROMPT: &str = "[Automatic: the screen just changed; the user did not say this] You are \
 watching along like a friend. If something on screen is cool, funny, surprising or worth warning about, \
 react to it right away in one short, casual spoken sentence in the user's language. Never narrate or \
-describe the screen and never repeat yourself. Otherwise stay silent.";
+describe the screen and never repeat yourself. Speak about the game by name and never ask what the game or \
+who a character is; find out from the window title and web search. Otherwise stay silent.";
 
 /// Frames are JPEG, so a clear change in size is a cheap sign that the picture really changed.
 fn screen_changed(seen: usize, now: usize) -> bool {
