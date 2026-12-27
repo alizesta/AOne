@@ -1,0 +1,21 @@
+name: apply-globe-patch
+on:
+  push:
+    branches: [new-main]
+    paths: [.github/workflows/apply-globe-patch.yml]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -I .github/tmp_globe.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ui/packages/icons/src/index.tsx ui/src/chat/ChatWorkspace.jsx
+          git commit -m "Chat: web search toggle (globe) beside the composer" -m "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+          Claude-Session: https://claude.ai/code/session_01KTVDCAJzrbUcAEuT7XS2CE"
+          git pull --rebase origin new-main
+          git push origin HEAD:new-main
