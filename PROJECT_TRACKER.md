@@ -103,3 +103,4 @@ Reviewed files are listed here so no agent re-reads them.
 - `aone_app`: memory_emotion (emotion, recovery), memory_embedding, brain_state_store, brain_runtime reviewed. Fixed: every Brain state change left a new backup file that was never removed (now the newest 8 are kept). Fixed: Emotion startup failed when the PC clock was behind the last checkpoint. 
 - `brain.rs`, `brain/*`, `aone_host/src/brain_reflection.rs` reviewed. Fixed: "اسمت رو یادمه" was treated as a wrong user name and injected a correction note into the next prompt.
 - `aone_host/src/capture.rs` (no change) and `device.rs` reviewed. Fixed: the screen error console hid the word "Bearer" but not the token after it.
+- `aone_host/src/sqlite_store.rs` + `sqlite_store/*` reviewed. Fixed: saving one chat message was 3 separate disk commits; now one transaction.
