@@ -1490,6 +1490,18 @@ impl Host {
         startup_error_file: Option<File>,
         max_file_bytes: u64,
     ) -> Result<(Self, Runtime), String> {
+        // Repair failures are left for the sink constructors to report.
+        let (mut crash_file, mut telemetry_file) = (crash_file, telemetry_file);
+        let _ = crate::crash_evidence_file::repair_jsonl(
+            &mut crash_file,
+            max_file_bytes,
+            crate::crash_evidence_file::is_crash_record,
+        );
+        let _ = crate::crash_evidence_file::repair_jsonl(
+            &mut telemetry_file,
+            max_file_bytes,
+            crate::telemetry_file::is_telemetry_line,
+        );
         let crash_sink = Arc::new(
             JsonlCrashEvidenceFileSink::new(crash_file, max_file_bytes)
                 .map_err(|error| error.to_string())?,

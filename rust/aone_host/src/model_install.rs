@@ -738,7 +738,10 @@ pub fn transcribe_cancellable(
 ) -> Result<String, String> {
     use std::io::{BufRead, BufReader};
     use std::process::{Command, Stdio};
-    let mut child = Command::new(host)
+    let mut command = Command::new(host);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
+    let mut child = command
         .arg("--model").arg(model).arg("--tokens").arg(tokens).arg("--threads").arg("4")
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
         .spawn().map_err(|_| "host_spawn_failed".to_owned())?;
