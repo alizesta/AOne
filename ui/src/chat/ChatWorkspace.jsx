@@ -328,7 +328,7 @@ export default function ChatWorkspace({ locale = "fa" }) {
         call("session.list", {})
       ]);
       const settings = settingsResult?.values || settingsResult || {};
-      setWebSearch(Boolean(settings.web_search));
+      setWebSearch(settings.web_search !== false);
       setImageSearch(Boolean(settings.image_search));
       const characterId = "kira";
       activeCharacterRef.current = characterId;
@@ -1650,6 +1650,9 @@ export default function ChatWorkspace({ locale = "fa" }) {
               title={text.attachment} aria-label={text.attachment} onClick={() => fileInputRef.current?.click()}><Icon name="plus" /></button>
             <button className={eyeEnabled ? "aone-composer-tool is-on" : "aone-composer-tool"} type="button" aria-pressed={eyeEnabled} disabled={!bridgeReady || loading || liveBusy}
               title="Eye Vision" aria-label="Eye Vision" onClick={() => void toggleEye()}><Icon name="eye" /></button>
+            <button className={webSearch ? "aone-composer-tool is-on" : "aone-composer-tool"} type="button" aria-pressed={webSearch} disabled={!bridgeReady || loading}
+              title={webSearch ? (fa ? "جست‌وجوی وب روشن است" : "Web search is on") : (fa ? "جست‌وجوی وب خاموش است" : "Web search is off")}
+              aria-label={text.webSearch} onClick={() => void updateSearchSetting("web_search", !webSearch)}><Icon name="globe" /></button>
             <textarea aria-label={text.composer} value={draft} rows={1} disabled={!bridgeReady || loading}
               placeholder={text.composer} onChange={event => setDraft(event.target.value)}
               onKeyDown={event => {
