@@ -118,3 +118,6 @@ html,body{background:light-dark(#dfe3ec,#000000)}
   border-color:light-dark(rgba(255,255,255,.35),rgba(255,255,255,.09))!important;
   box-shadow:0 8px 24px light-dark(rgba(70,70,95,.08),rgba(0,0,0,.45)),inset 0 1.5px 1px light-dark(rgba(255,255,255,.35),rgba(255,255,255,.12))!important;
 }
+/* The performance recorder stays reachable with Ctrl+Alt+Shift+P; its button is hidden. */
+.aone-app .aone-performance-trigger{display:none!important}
+.aone-app .aone-perf-strip{height:0!important;margin:0!important;overflow:visible!important}
