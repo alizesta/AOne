@@ -106,4 +106,5 @@ Reviewed files are listed here so no agent re-reads them.
 - `aone_host/src/sqlite_store.rs` + `sqlite_store/*` reviewed. Fixed: saving one chat message was 3 separate disk commits; now one transaction.
 - `aone_host/src/settings_runtime.rs` + `settings_runtime/repository.rs` reviewed. Fixed: after returning to an earlier settings state, recovery of a corrupt file could restore an older backup instead of the previous one.
 - `aone_host/src/vision_runtime.rs` reviewed. Fixed: with Eye Mode off, every chat turn still carried the full live-vision rules and runtime snapshot.
+- `aone_host/src/model_commands.rs`, `history.rs` (no change) and `voice_tts.rs` reviewed. Fixed: a Cloud TTS token rejected with HTTP 401 stayed cached for up to 45 minutes.
 - External review (2026-12-27) checked: the planner offers only the Google route on purpose (see `bootstrap.rs`), and the UI has no screen for adding providers; opening other routes is an owner decision. The two layer exceptions stay under OPT-022/OPT-023.
