@@ -47,7 +47,7 @@
 
 - [~] **OPT-090/091 — Model catalogue و routing.** Free-model auto-enable و مدل/اولویت انتخاب‌شده در Chat پیاده‌سازی شده‌اند. باقی‌مانده: اتصال ProjectCatalog و Gateway، eligibility/capability، اولویت Key/Model، cooldown و fallback قطعی. مشکل ارسال Effort از این Workstream جدا و در BUG-126 پیگیری می‌شود؛ هیچ مدل یا سهمیه‌ای را بدون شواهد زنده تضمین نکنید.
 - [ ] **OPT-068 — Keys UI و بازیابی تنظیمات Provider.** مدیریت کلیدها باید ساده، امن و مبتنی بر قرارداد typed باشد؛ وضعیت ذخیره‌شده و خطاهای واقعی روی Windows تأیید شوند.
-- [~] **OPT-085 — پیوستگی Memory در گفتگوهای Avan.** بازیابی Memory در Chat جدید و نشست Gemini Live، correction/provenance و جداسازی Memory از transcript تأیید شود. هیچ هویت یا مسیر Ren/Mika به محصول فعال برنگردد.
+- [~] **OPT-085 — تکمیل Memory عامل‌محور Avan.** حافظهٔ گزینشی و مشترک بین گفتگوهای همان شخصیت؛ Facts/Moments/Summaries/Habits/Voice Samples همراه Evidence، provenance، timestamp، confidence، expiry، correction و Forget؛ خلاصه‌سازی bounded و backfill انتخابی؛ اتصال رویدادهای مهم Vision/Game به حافظه بدون ذخیرهٔ فریم یا transcript کامل؛ جداسازی کامل دادهٔ شخصیت‌ها. بازیابی معنایی باید واقعاً در مسیر Chat/Live فعال باشد و retrieval با هزینهٔ مستقل از اندازهٔ کل حافظه، محدودیت توکن و deadline اجرا شود. موارد پیاده‌سازی/پذیرش در BUG-120 و BUG-128 پیگیری شوند.
 - [ ] **OPT-086 — سطح ریسک ابزارها و دادهٔ غیرقابل‌اعتماد.** ابزارها بر اساس read-only/reversible/irreversible طبقه‌بندی شوند؛ ورودی/خروجی خارجی tainted بماند و عملیات حساس Approval صریح بخواهد.
 - [~] **BUG-094 — Credential Vault و Google key slots.** مهاجرت، چند Slot، failover و Backup/Restore روی پروفایل واقعی Windows تأیید شوند.
 
