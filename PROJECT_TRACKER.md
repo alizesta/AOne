@@ -121,3 +121,4 @@ Reviewed files are listed here so no agent re-reads them.
 - `aone_app/src/settings/{service,validation,migration}.rs`, `secret_migration.rs`, `secret_backup.rs` reviewed; no change needed.
 - `aone_ipc` and `aone_sqlite` reviewed. Fixed: online backups copied 16 pages per 10 ms pause, so every 16th emotion save added ~100-140 ms before the reply (now ~10-18 ms).
 - Capability and redaction review. Fixed: text after "basic"/"bearer" was hidden, "information" controls asked to confirm. Owner request: PC shows the language in Settings > Appearance and has no text-size choice.
+- Remaining core, data-directory, ASR protocol and desktop adapter files reviewed, no change. Open for owner: unused offline-TTS text modules in `aone_voice_text`, unwired `skills_service`.
