@@ -719,6 +719,34 @@ async fn connect_live_session(
     connect_live_endpoint(endpoint, stopped, api_key, base_setup, resume_handle, startup_deadline).await
 }
 
+/// Opens one Live session, waits for the server to accept the setup, then closes it.
+/// No audio device is touched. The health check uses it; errors never contain the key.
+pub fn probe_live_setup(api_key: &str, setup_payload: &str, limit: Duration) -> Result<(), String> {
+    let setup: Value = serde_json::from_str(setup_payload).map_err(|_| "invalid Live setup".to_owned())?;
+    let key = Zeroizing::new(api_key.to_owned());
+    // A thread of its own, so this is safe to call from inside another async runtime.
+    thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|_| "could not start the Live probe".to_owned())?;
+        runtime.block_on(async {
+            let stopped = AtomicBool::new(false);
+            let deadline = Instant::now().checked_add(limit);
+            match connect_live_session(&stopped, &key, &setup, &mut None, deadline).await {
+                Ok(mut socket) => {
+                    let _ = timeout(Duration::from_secs(2), socket.close(None)).await;
+                    Ok(())
+                }
+                Err(SessionExit::Reconnect(message) | SessionExit::Fatal(message)) => Err(message),
+                Err(SessionExit::Stopped) => Err("stopped".to_owned()),
+            }
+        })
+    })
+    .join()
+    .map_err(|_| "the Live probe failed".to_owned())?
+}
+
 async fn connect_live_endpoint(
     endpoint: SecretString,
     stopped: &AtomicBool,
