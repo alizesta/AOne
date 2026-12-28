@@ -1430,6 +1430,8 @@ impl Host {
         )?;
         lap(&mut startup_timings, &mut mark, "attach_chat_runtime");
         let memory_tools = crate::memory_tool::MemoryTools::new(memory.clone());
+        let notes_memory = memory.clone();
+        vision_live.set_notes_source(Arc::new(move |window: &str| crate::memory_tool::game_notes(&notes_memory, window)));
         let sessions_for_live = sessions.clone();
         let (mut dispatcher, voice_tasks) = register_host_ipc(
             &cfg,

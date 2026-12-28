@@ -10,6 +10,17 @@ const VERSION = "0.1.0";
 /* Newest first. Add a line here when a change reaches the owner. */
 const UPDATES: Array<{ date: string; fa: string[]; en: string[] }> = [
   {
+    date: "2026-12-28",
+    fa: ["دکمه‌ی «تست سلامت»: کلیدها، لایو، دیدن صفحه و موس را خودش بررسی می‌کند",
+      "عکس‌های صفحه سبک‌تر فرستاده می‌شوند، پس دیدن صفحه سریع‌تر است",
+      "کلیک روی دکمه‌های ویندوز از روی خود اجزا، دقیق‌تر از مختصات",
+      "حافظه‌ی هر بازی: یادش می‌ماند کجا گیر کرده بودی"],
+    en: ["Health check button: tests keys, Live, screen capture and the mouse",
+      "Lighter screenshots, so AOne sees the screen sooner",
+      "Windows buttons are pressed as real controls, not by pixel guess",
+      "Per-game memory: it remembers where you were stuck"]
+  },
+  {
     date: "2026-12-22",
     fa: ["ظاهر تازه‌ی تنظیمات با تم بنفش و فونت وزیرمتن", "خلوت‌شدن تب‌ها و مرتب‌شدن بخش کلیدها",
       "صفحه‌ی جدید لاگ خطاها و به‌روزرسانی‌ها", "حذف بخش خبرها"],
