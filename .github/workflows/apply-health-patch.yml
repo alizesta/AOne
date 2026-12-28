@@ -1,0 +1,26 @@
+name: apply health patch
+on:
+  push:
+    branches: [new-main]
+    paths: [.github/workflows/apply-health-patch.yml]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: new-main
+          fetch-depth: 0
+      - name: Apply
+        run: |
+          set -e
+          git apply --3way --index .github/tmp_health.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          trailers=$'Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01KTVDCAJzrbUcAEuT7XS2CE'
+          git commit -m "fix(ci): type the theme portrait image and format ProfilePrompt::new" -m "$trailers" -- rust/aone_host/src/chat.rs ui/src/theme-picker.js
+          git commit -m "feat(help): one-click health check for keys, models, Live, screen, controls and mouse" -m "$trailers"
+          git pull --rebase origin new-main
+          git push origin HEAD:new-main
