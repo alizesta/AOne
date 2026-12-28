@@ -1,3 +1,5 @@
+import "./mobile-fixes.css";
+
 // Adds the "chats" tab that opens the conversation list as a drawer on phone-width screens.
 export function installMobileShell() {
   const root = document.documentElement;
@@ -15,17 +17,25 @@ export function installMobileShell() {
       if (name === "Shortcuts" || name === "کلیدهای میانبر") button.setAttribute("data-mobile-hidden", "");
     }
     const nav = document.querySelector(".aone-side");
-    if (!nav || nav.querySelector(".aone-mobile-chats")) return;
+    if (!nav) return;
+    const text = root.lang === "en" ? "Chats" : "گفتگوها";
+    const current = nav.querySelector(".aone-mobile-chats small");
+    if (current) {
+      // The UI language can load after the tab was created.
+      if (current.textContent !== text) current.textContent = text;
+      return;
+    }
     const tab = document.createElement("button");
     tab.type = "button";
     tab.className = "aone-mobile-chats";
     const label = document.createElement("small");
-    label.textContent = root.lang === "en" ? "Chats" : "گفتگوها";
+    label.textContent = text;
     tab.append("☰", label);
     tab.addEventListener("click", () => root.classList.toggle("aone-drawer"));
     nav.append(tab);
   };
   new MutationObserver(ensureTab).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(ensureTab).observe(root, { attributes: true, attributeFilter: ["lang"] });
   ensureTab();
 
   // Picking or creating a conversation closes the drawer.
