@@ -1598,6 +1598,8 @@ impl Host {
                     }
                 }
                 Delivery::Lagged { missed_from } => {
+                    // The UI reloads on this marker; later events must keep flowing.
+                    self.events.resume();
                     // Explicit lag policy (BUG-031): the subscriber was cut off, the UI is told
                     // to resync, and the occurrence is counted and recorded.
                     self.event_lag_markers
