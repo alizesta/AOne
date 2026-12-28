@@ -1,0 +1,25 @@
+name: apply game memory patch
+on:
+  push:
+    branches: [new-main]
+    paths: [.github/workflows/apply-game-patch.yml]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: new-main
+          fetch-depth: 0
+      - name: Apply
+        run: |
+          set -e
+          git apply --3way --index .github/tmp_game.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          trailers=$'Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01KTVDCAJzrbUcAEuT7XS2CE'
+          git commit -m "feat(memory): per-game notes, recalled in Live by the window title" -m "$trailers"
+          git pull --rebase origin new-main
+          git push origin HEAD:new-main
