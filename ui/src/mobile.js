@@ -1,7 +1,9 @@
 import "./mobile-fixes.css";
+import { installAndroidLive } from "./platform/android-live.js";
 
 // Adds the "chats" tab that opens the conversation list as a drawer on phone-width screens.
 export function installMobileShell() {
+  installAndroidLive();
   const root = document.documentElement;
   const close = () => root.classList.remove("aone-drawer");
   const scrim = document.createElement("button");
