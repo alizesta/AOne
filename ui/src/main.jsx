@@ -30,6 +30,7 @@ import "./mobile.css";
 import { installMobileShell } from "./mobile.js";
 import "./neon-lilac.css";
 import "./liquid.css";
+import "./settings-sidebar.css";
 import { installThemePicker } from "./theme-picker.js";
 import { installPersonaEditor } from "./persona-editor.js";
 

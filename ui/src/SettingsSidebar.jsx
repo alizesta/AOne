@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import "./settings-sidebar.css";
 
 // Keep the settings navigation self-contained; each symbol is an inline SVG.
 const ICONS = {
