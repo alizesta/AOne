@@ -10,16 +10,16 @@ AOne is not a coding agent or development environment. Kode/AOne Code, IDE/works
 
 **End users do not build AOne from source.**
 
-1. Open the [Windows Desktop Installer workflow](https://github.com/alizesta/AOne/actions/workflows/windows-desktop.yml).
-2. Download the `AOne-Windows-Installer` artifact from the latest successful run and extract it.
-3. Run `AOne-Setup.exe`. The prebuilt NSIS installer installs the application; Visual Studio, MSVC, Rust, Cargo, Node.js and npm are not end-user prerequisites.
+1. Open [Releases](https://github.com/alizesta/AOne/releases).
+2. Download `AOne-Setup.exe` from the newest release.
+3. Run it. Nothing else has to be installed first: no Visual Studio, Visual C++ Redistributable, Rust, Node.js or npm. The installer downloads WebView2 if Windows does not have it.
 4. Launch AOne from the Windows Start menu.
 
 `install.bat` is an optional wrapper for a downloaded `AOne-Setup.exe` placed beside it. It only launches the prebuilt installer and never compiles the application.
 
 ### Developer build
 
-Developers building from source use `build_aone.bat` (or the Tauri build command in `ui/`) separately. That workflow requires the Rust MSVC toolchain, Visual Studio C++ Build Tools/linker, Node.js and npm. Windows CI performs this build and publishes the installer artifact, so ordinary users do not need those development tools.
+Developers building from source use `build_aone.bat` (or the Tauri build command in `ui/`) separately. That workflow requires the Rust MSVC toolchain, Visual Studio C++ Build Tools/linker, Node.js and npm. Windows CI performs this build and publishes the installer, so ordinary users do not need those development tools.
 
 Optional local speech assets are installed separately. Do not move databases or credential files while AOne is running.
 
