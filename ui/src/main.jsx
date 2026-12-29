@@ -21,7 +21,6 @@ import "./neon.css";
 import "./settings-neon.css";
 import "./ui-fixes.css";
 import "./character-theme.css";
-import "./conversation-rail.css";
 import "./motion.css";
 import "./color.css";
 import "./companion.css";
@@ -31,6 +30,7 @@ import { installMobileShell } from "./mobile.js";
 import "./neon-lilac.css";
 import "./liquid.css";
 import "./settings-sidebar.css";
+import "./conversation-rail.css";
 import { installThemePicker } from "./theme-picker.js";
 import { installPersonaEditor } from "./persona-editor.js";
 
