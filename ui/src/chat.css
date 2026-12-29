@@ -67,6 +67,7 @@
 @keyframes aone-breathe-glow{0%,100%{box-shadow:0 0 10px light-dark(rgba(152,129,71,0.25),rgba(194,46,83,0.25))}50%{box-shadow:0 0 24px light-dark(rgba(152,129,71,0.75),rgba(194,46,83,0.75))}}
 @keyframes aone-pulse{from{box-shadow:0 0 0 0 light-dark(rgba(152,129,71,0.7),rgba(194,46,83,0.7))}to{box-shadow:0 0 0 10px light-dark(rgba(152,129,71,0),rgba(194,46,83,0.0))}}
 @keyframes aone-turn{to{rotate:360deg}}
+.aone-app .aone-composer-tool.is-recording{animation:aone-pulse 1s ease-out infinite}
 
 /* Reading layout: AOne writes as plain text on the reading side, with no avatar,
    box or time; only your words sit in a bubble, on the opposite side. */

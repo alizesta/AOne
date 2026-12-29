@@ -72,27 +72,6 @@ fn unavailable(what: &str) -> IpcError {
     )
 }
 
-fn voice_local_fallback_allowed(configured: bool, require_gemini_live: bool) -> bool {
-    configured && !require_gemini_live
-}
-
-#[cfg(test)]
-mod eye_live_route_policy_tests {
-    use super::voice_local_fallback_allowed;
-
-    #[test]
-    fn required_gemini_live_route_never_falls_back_to_local_voice() {
-        assert!(!voice_local_fallback_allowed(true, true));
-        assert!(!voice_local_fallback_allowed(false, true));
-    }
-
-    #[test]
-    fn ordinary_live_voice_keeps_the_owners_local_fallback_preference() {
-        assert!(voice_local_fallback_allowed(true, false));
-        assert!(!voice_local_fallback_allowed(false, false));
-    }
-}
-
 fn invalid(m: &str) -> IpcError {
     IpcError::new("invalid_payload", m, false)
 }
@@ -1131,6 +1110,8 @@ where
             Ok(json!({"allowed": entry}))
         }),
     )?;
+    let command_dictation = crate::dictation::Dictation::new(voice_tasks.clone());
+    let dictation_evidence = crash_evidence.clone();
     let command_voice = voice.clone();
     let command_settings = h.clone();
     let command_inventory = device_inventory.clone();
@@ -1147,6 +1128,7 @@ where
             match operation {
                 "start" | "start_capture" | "start_call" => {
                     command_mic.stop();
+                    command_dictation.cancel();
                     command_muted.store(false, std::sync::atomic::Ordering::Release);
                     let route = match p(r, "route").and_then(Value::as_str) {
                         Some(route) => route.to_owned(),
@@ -1165,10 +1147,9 @@ where
                     if require_gemini_live && requested != VoiceRoute::GeminiLive {
                         return Err(invalid("require_gemini_live only applies to the Gemini Live route"));
                     }
-                    let configured_local_fallback = setting_value(&command_settings, "voice_local_fallback")
-                        .ok().and_then(|value| value.as_bool()).unwrap_or(false);
-                    let allow_local_fallback =
-                        voice_local_fallback_allowed(configured_local_fallback, require_gemini_live);
+                    // Offline speech recognition is for dictation only (owner decision), so a live
+                    // conversation that cannot open never turns into an offline one.
+                    let allow_local_fallback = false;
                     let local_config = if requested == VoiceRoute::Local {
                         Some(local_voice_config(&command_settings, &command_data_dir)?)
                     } else if allow_local_fallback {
@@ -1321,9 +1302,35 @@ where
                     let loopback = p(r, "loopback").and_then(Value::as_bool).unwrap_or(true);
                     let input = crate::mic_test::parse_endpoint(&setting_string(&command_settings, "mic_device").unwrap_or_default());
                     let output = crate::mic_test::parse_endpoint(&setting_string(&command_settings, "output_device").unwrap_or_default());
+                    command_dictation.cancel();
                     command_mic.start(crate::mic_test::MicTestRequest { input, output, loopback })?;
                     Ok(json!({"operation": operation, "started": true, "loopback": loopback}))
                 }
+                "dictation_start" => {
+                    command_mic.stop();
+                    let host = asr_host()?;
+                    let model_id = setting_string(&command_settings, "local_voice_asr_model")?;
+                    let (model, tokens) = resolve_asr_model(&command_data_dir, &model_id).map_err(|_| {
+                        IpcError::new("voice.model_missing", "The speech recognition model is not downloaded.", false)
+                    })?;
+                    let input = crate::mic_test::parse_endpoint(&setting_string(&command_settings, "mic_device").unwrap_or_default());
+                    let gain = setting_value(&command_settings, "mic_gain").ok()
+                        .and_then(|value| value.as_f64()).filter(|value| value.is_finite()).unwrap_or(100.0);
+                    let observer = crash_evidence_process_observer(dictation_evidence.clone());
+                    command_dictation.start(
+                        crate::dictation::microphone(input),
+                        (gain / 100.0).clamp(0.5, 3.0) as f32,
+                        Box::new(move || -> crate::dictation::Recognize {
+                            let session = crate::model_install::AsrHostSession::spawn(&host, &model, &tokens, observer);
+                            Box::new(move |speech: &[f32], cancel: &std::sync::atomic::AtomicBool| {
+                                session?.transcribe(speech, std::time::Duration::from_secs(60), cancel)
+                            })
+                        }),
+                    )?;
+                    Ok(json!({"operation": operation, "recording": true}))
+                }
+                "dictation_stop" => Ok(json!({"operation": operation, "text": command_dictation.stop()?})),
+                "dictation_cancel" => Ok(json!({"operation": operation, "cancelled": command_dictation.cancel()})),
                 "set_backend" => {
                     let backend = p(r, "backend").and_then(Value::as_str).unwrap_or_default();
                     match backend {
