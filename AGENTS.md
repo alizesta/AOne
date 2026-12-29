@@ -4,11 +4,19 @@ Read this file before changing the repository. These rules apply to every agent 
 
 ## Source of truth and Git safety
 
-- The only writable project source is `alizesta/Kira` on `new-main`. Make tracked source, test, tracker and documentation changes through GitHub-native tools.
+- The only writable project source is `alizesta/AOne` on `new-main`. Make tracked source, test, tracker and documentation changes through GitHub-native tools.
 - A local checkout is read-only for tracked files. Local inspection and verification are allowed; never edit, format, generate, stage, commit, push, pull, fetch, stash, reset, clean, switch, merge or rebase it.
 - Before a GitHub write, re-fetch the target file and current `new-main` HEAD. Preserve unrelated/concurrent changes. Never force-push or overwrite a newer revision.
 - If GitHub-native editing cannot be performed safely, stop and report the blocker. Do not fall back to local source editing.
 - Do not run migrations, installers, cleanup scripts or commands that modify owner data, credentials, system configuration or external services without explicit task scope and approval.
+
+## Product naming and release policy
+
+- The product name is **AOne**. Use **AOne** consistently in all user-facing text, UI, documentation, agent instructions, examples, logs intended for users, and release materials. Never introduce or use **Kira** as the product name or branding.
+- When encountering legacy product-name references, migrate them to **AOne** as part of the relevant scoped change. Do not perform blind global replacements: preserve technical identifiers, package/bundle IDs, database keys, persisted paths, migration identifiers, API contracts and compatibility aliases when changing them could break existing installations or user data. If such a legacy identifier must remain, keep it internal and document why.
+- Do not create or publish releases, beta builds, tags, or release announcements unless the owner explicitly requests a release. Ordinary code and documentation changes are not release authorization.
+- The owner performs routine application testing on their own system. Agents should provide clear local-test instructions and report exactly which automated/static checks they ran; do not turn every ordinary change into a public release.
+- When a release is explicitly requested, produce a ready-to-install Windows distribution from CI/build infrastructure. End users must not need Rust, Node.js, Visual Studio, MSVC, or other development toolchains to install or run the released application. Keep developer/source-build prerequisites separate from end-user installation.
 
 ## CI and verification policy
 
