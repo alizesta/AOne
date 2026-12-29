@@ -18,9 +18,8 @@ if not defined INSTALLER (
   echo.
   echo [ERROR] The prebuilt AOne installer was not found.
   echo.
-  echo Download and extract the "AOne-Windows-Installer" artifact from the
-  echo latest successful "Windows Desktop Installer" workflow:
-  echo https://github.com/alizesta/AOne/actions/workflows/windows-desktop.yml
+  echo Download AOne-Setup.exe from the newest release:
+  echo https://github.com/alizesta/AOne/releases
   echo.
   echo Place AOne-Setup.exe beside this script, then run install.bat again.
   echo.
