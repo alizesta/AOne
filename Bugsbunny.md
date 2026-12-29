@@ -70,6 +70,8 @@
 
 ## BUG-125 — کندی، «That request failed and is closed» و علت‌تراشی
 
+**علت کندی Helium و 3.8 (۳۰ دسامبر):** با Effort «پیش‌فرض» هیچ سطحی فرستاده نمی‌شد و پیش‌فرض Google برای Helium «HIGH» و برای 3.x Flash «MEDIUM» است؛ حالا AOne برایشان «LOW» می‌فرستد (انتخاب کاربر همچنان مقدم است).
+
 **وضعیت [~]:** telemetry هر درخواست trace_id، queue_wait، first_token، مدت کل و خطا را دارد و مراحل history/compaction/Emotion/Memory را ثبت می‌کند؛ انتظار حافظه به 25ms محدود است؛ قاعده‌ی «علت نساز» در راهنمای Chat/Live است.
 
 **باقی‌مانده:**
@@ -83,7 +85,7 @@
 
 ## BUG-126 — Effort در درخواست واقعی Provider
 
-**وضعیت [~]:** انتخاب Effort در Manual Route و Failover به Adapter می‌رسد و فقط روی مدل انتخاب‌شده اعمال می‌شود (تست‌دار)؛ Default چیزی نمی‌فرستد.
+**وضعیت [~]:** انتخاب Effort در Manual Route و Failover به Adapter می‌رسد و فقط روی مدل انتخاب‌شده اعمال می‌شود (تست‌دار)؛ Default برای Helium و 3.x Flash «LOW» می‌فرستد و برای بقیه چیزی نمی‌فرستد.
 
 **باقی‌مانده:**
 - تست Rust ماتریس Manual/Failover × Default و پنج سطح.
