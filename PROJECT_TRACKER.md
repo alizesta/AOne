@@ -17,6 +17,7 @@
 ## P0 — معماری
 
 - [a] **OPT-040 — بازبینی مستقل معماری.** انجام شد (`docs/OPT-040_ARCHITECTURE_REVIEW_2026-12-20.md`؛ نتیجه: NOT CERTIFIED، ۶٫۷ از ۱۰). ریسک‌های باز: استثناهای لایه‌ای OPT-022/023 در `scripts/dependency_rules.json` و بزرگی `bootstrap.rs` (OPT-077، به تعویق مالک). باقی‌مانده: پذیرش مالک و تأیید نهایی مستقل.
+- [~] **ANDROID-MERGE — ادغام اندروید در همین رپو (بدون شاخه و بدون سینک). برداشته‌شده توسط: کلاود چت.** مرحله ۱ انجام شد: `tauri-ipc.js` با نسخه‌ی Android یکی شد (تست bridge: ۷/۷). باقی‌مانده: (۲) حذف `tauri-ipc.js` از exclude هر دو workflow در AOne-Android؛ (۳) ادغام `provider_test.rs`، `vision_runtime.rs`، `call.test.js`، `KeysPanel.tsx`؛ (۴) `device.rs` و `vision_live.rs` با `cfg(target_os = "android")` (نسخه‌ی Android دیکته را ندارد و fallback صوتی قدیمی دارد)؛ (۵) انتقال `android/` و workflow ساخت APK به اینجا و جایگزینی وصله‌های متنی `prepare.py` با کد واقعی؛ (۶) بازنشستگی سینک. امضای APK و `com.kira.app` نباید عوض شود.
 
 ## P1 — Desktop (باگ مرتبط: BUG-110)
 
