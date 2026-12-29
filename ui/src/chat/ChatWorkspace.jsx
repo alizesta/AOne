@@ -1759,11 +1759,11 @@ export default function ChatWorkspace({ locale = "fa" }) {
                 onClick={() => setAddMenuOpen(open => !open)}><Icon name="plus" /></button>
               {addMenuOpen && <div className="aone-composer-menu" role="menu" dir={fa ? "rtl" : "ltr"}>
                 <button type="button" role="menuitemcheckbox" aria-checked={webSearch} className={webSearch ? "is-on" : ""}
-                  onClick={() => { setAddMenuOpen(false); void updateSearchSetting("web_search", !webSearch); }}><Icon name="globe" /><span>{fa ? "وب سرچ" : "Web search"}</span></button>
+                  onClick={() => { setAddMenuOpen(false); void updateSearchSetting("web_search", !webSearch); }}><Icon name="globe" /><span>{fa ? "جست‌وجوی وب" : "Web search"}</span></button>
                 <button type="button" role="menuitemcheckbox" aria-checked={eyeEnabled} className={eyeEnabled ? "is-on" : ""} disabled={liveBusy}
-                  onClick={() => { setAddMenuOpen(false); void toggleEye(); }}><Icon name="eye" /><span>{fa ? "لایو ویژن" : "Live vision"}</span></button>
+                  onClick={() => { setAddMenuOpen(false); void toggleEye(); }}><Icon name="eye" /><span>{fa ? "دید زنده" : "Live vision"}</span></button>
                 <button type="button" role="menuitem" disabled={busy || attachmentBusy}
-                  onClick={() => { setAddMenuOpen(false); fileInputRef.current?.click(); }}><Icon name="clip" /><span>{fa ? "اتچ فایل" : "Attach file"}</span></button>
+                  onClick={() => { setAddMenuOpen(false); fileInputRef.current?.click(); }}><Icon name="clip" /><span>{fa ? "پیوست فایل" : "Attach file"}</span></button>
               </div>}
             </div>}
             <textarea ref={composerRef} aria-label={text.composer} value={draft} rows={1} disabled={!bridgeReady || loading}
