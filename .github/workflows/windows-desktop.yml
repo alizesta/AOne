@@ -32,12 +32,19 @@ on:
       - "update_aone.bat"
       - ".github/workflows/windows-desktop.yml"
   workflow_dispatch:
+  # The release workflow builds its installer with these same steps.
+  workflow_call:
+    inputs:
+      concurrency_suffix:
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-installer-${{ github.ref }}
+  # A release build keeps its own group, so a newer push cannot cancel it while it waits.
+  group: windows-installer-${{ github.ref }}${{ inputs.concurrency_suffix }}
   # Let the active Windows verification finish; newer pushes replace only the pending run.
   cancel-in-progress: false
 
@@ -360,6 +367,9 @@ jobs:
 
       - name: Build local speech recognition host
         shell: pwsh
+        env:
+          # Static C runtime: a PC without the Visual C++ Redistributable must run it.
+          RUSTFLAGS: "-C target-feature=+crt-static"
         run: |
           cargo build --manifest-path rust/Cargo.toml --locked --release -p aone-voice-asr-host
           if ($LASTEXITCODE -ne 0) { throw "Speech recognition host build failed." }
@@ -387,7 +397,27 @@ jobs:
 
       - name: Build NSIS installer
         working-directory: ui
+        env:
+          # tauri-build 2.4 links the Visual C++ runtime statically only when asked, and the
+          # newer CLI no longer asks for it.
+          STATIC_VCRUNTIME: "true"
         run: npm run tauri:build
+
+      - name: Verify the installed app needs no Visual C++ Redistributable
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find "VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
+          if (-not $dumpbin) { throw "dumpbin.exe was not found." }
+          foreach ($binary in @("ui/src-tauri/target/release/aone-desktop.exe", "rust/target/release/aone_voice_asr_host.exe")) {
+            $output = & $dumpbin /nologo /dependents $binary
+            if ($LASTEXITCODE -ne 0) { throw "dumpbin failed for $binary." }
+            $dlls = @($output | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[\w.-]+\.dll$' })
+            if ($dlls.Count -eq 0) { throw "No imports were read from $binary." }
+            Write-Host "$binary imports: $($dlls -join ', ')"
+            $needed = @($dlls | Where-Object { $_ -match '^(vcruntime|msvcp|concrt|vccorlib)\d' })
+            if ($needed.Count) { throw "$binary needs the Visual C++ Redistributable: $($needed -join ', ')" }
+          }
 
       - name: Verify and stage standalone installer
         shell: pwsh
