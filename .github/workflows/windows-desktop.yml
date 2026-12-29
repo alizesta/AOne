@@ -16,6 +16,21 @@ on:
       - "build_aone.bat"
       - "update_aone.bat"
       - ".github/workflows/windows-desktop.yml"
+  pull_request:
+    branches:
+      - new-main
+    paths:
+      - "ui/**"
+      - "rust/**"
+      - "assets/**"
+      - "docs/**"
+      - "ARCHITECTURE.md"
+      - "scripts/check-architecture-links.mjs"
+      - "scripts/request-aone-shutdown.ps1"
+      - "install.bat"
+      - "build_aone.bat"
+      - "update_aone.bat"
+      - ".github/workflows/windows-desktop.yml"
   workflow_dispatch:
 
 permissions:
