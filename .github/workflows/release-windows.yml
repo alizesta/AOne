@@ -1,0 +1,53 @@
+name: Publish Windows Release
+
+# Releases happen only when the owner asks for one. Recording the request in
+# .github/release/windows.json builds the installer and publishes it under that tag.
+on:
+  push:
+    branches:
+      - new-main
+    paths:
+      - ".github/release/windows.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-windows-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/windows-desktop.yml
+    with:
+      concurrency_suffix: "-release"
+
+  publish:
+    name: Publish the release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the installer built above
+        uses: actions/download-artifact@v4
+        with:
+          name: AOne-Windows-Installer
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(jq -er .tag .github/release/windows.json)
+          title=$(jq -er .title .github/release/windows.json)
+          gh release create "$tag" AOne-Setup.exe \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$title" \
+            --notes-file .github/release/notes.md \
+            --prerelease
