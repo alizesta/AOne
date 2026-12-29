@@ -45,10 +45,10 @@ Read this file before changing the repository. These rules apply to every agent 
 
 ## Local Tester handoff
 
-When implementation and all required agent-runnable checks are complete and only owner-run Windows acceptance remains:
-1. Add the exact line `کدنویسی تکمیل شده؛ فقط تست لوکال ویندوز باقی مانده.` to the canonical task/bug entry.
-2. Add a concise matching checklist to `LOCAL_TESTER.md`.
-3. Do not mark the task `[x]`; owner acceptance is still unverified.
+When implementation and all required agent-runnable checks are complete and only owner-run Windows acceptance remains (owner decision 2026-12-29):
+1. Add the item to the waiting table in `LOCAL_TESTER.md` (under the line `کدنویسی تکمیل شده؛ فقط تست لوکال ویندوز باقی مانده.`) with a concise matching checklist.
+2. Delete it from `PROJECT_TRACKER.md` / `Bugsbunny.md`. Removal is not proof of acceptance; never report it as tested.
+3. If the owner's Windows test fails, return it to `Bugsbunny.md`.
 Do not use this handoff while implementation, root-cause analysis or any other required verification remains. CI is not automatically required for small, low-risk changes under the policy above.
 
 ## Product scope — AOne only
