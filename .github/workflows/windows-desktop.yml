@@ -12,6 +12,23 @@ on:
       - "ARCHITECTURE.md"
       - "scripts/check-architecture-links.mjs"
       - "scripts/request-aone-shutdown.ps1"
+      - "install.bat"
+      - "build_aone.bat"
+      - "update_aone.bat"
+      - ".github/workflows/windows-desktop.yml"
+  pull_request:
+    branches:
+      - new-main
+    paths:
+      - "ui/**"
+      - "rust/**"
+      - "assets/**"
+      - "docs/**"
+      - "ARCHITECTURE.md"
+      - "scripts/check-architecture-links.mjs"
+      - "scripts/request-aone-shutdown.ps1"
+      - "install.bat"
+      - "build_aone.bat"
       - "update_aone.bat"
       - ".github/workflows/windows-desktop.yml"
   workflow_dispatch:
@@ -372,10 +389,19 @@ jobs:
         working-directory: ui
         run: npm run tauri:build
 
+      - name: Verify and stage standalone installer
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "ui/src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Installer was not produced." }
+          Copy-Item -LiteralPath $installer.FullName -Destination "AOne-Setup.exe" -Force
+          if ((Get-Item "AOne-Setup.exe").Length -lt 1MB) { throw "Staged installer is unexpectedly small." }
+          Write-Host "Standalone installer ready: AOne-Setup.exe ($((Get-Item 'AOne-Setup.exe').Length) bytes)"
+
       - name: Verify installer bundles the speech recognition host
         shell: pwsh
         run: |
-          $installer = Get-ChildItem "ui/src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          $installer = Get-Item "AOne-Setup.exe"
           if (-not $installer) { throw "Installer was not produced." }
           $sevenZipPath = $null
           $sevenZipCommand = Get-Command 7z -ErrorAction SilentlyContinue
@@ -397,6 +423,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AOne-Windows-Installer
-          path: ui/src-tauri/target/release/bundle/nsis/*.exe
+          path: AOne-Setup.exe
           if-no-files-found: error
           retention-days: 30
