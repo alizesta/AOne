@@ -5,6 +5,7 @@ import re
 import shutil
 import time
 import xml.etree.ElementTree as ET
+from gradle_compat import patch_tauri_fs_android_gradle
 
 here = pathlib.Path(__file__).resolve().parent
 app_dir = here.parent / "ui/src-tauri/gen/android/app"
@@ -163,6 +164,13 @@ if "[profile.release]" not in cargo:
         cargo + '\n[profile.release]\nopt-level = "s"\nlto = true\ncodegen-units = 1\nstrip = true\n',
         encoding="utf-8",
     )
+
+# Keep the pinned Rust dependency source in Cargo's cache compatible with the
+# generated AGP 9 project. The Android workflow runs cargo fetch before this hook.
+try:
+    patch_tauri_fs_android_gradle()
+except RuntimeError as error:
+    raise SystemExit(f"Android Gradle compatibility setup failed: {error}")
 
 from signing import configure_release_signing
 try:
