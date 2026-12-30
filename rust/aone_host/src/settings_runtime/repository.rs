@@ -545,7 +545,7 @@ pub(super) fn write_backup_synced(
     })
 }
 
-fn write_backup_synced_with_linker(
+pub(super) fn write_backup_synced_with_linker(
     path: &Path,
     settings_path: &Path,
     bytes: &[u8],
@@ -594,7 +594,7 @@ fn write_backup_synced_with_linker(
 /// A valid existing copy is retained. An incomplete regular file from an interrupted Android
 /// fallback is safely rebuilt from the authoritative live document; symlinks and other path
 /// types fail closed and are never followed or removed.
-fn ensure_immutable_backup(
+pub(super) fn ensure_immutable_backup(
     path: &Path,
     settings_path: &Path,
     bytes: &[u8],
