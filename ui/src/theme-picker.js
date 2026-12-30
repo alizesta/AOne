@@ -1,4 +1,4 @@
-// Light, dark or follow Windows. Adds one row to the Appearance settings panel.
+// Light, dark or follow the system color scheme. Adds one row to Appearance settings.
 const KEY = "aone.ui.theme";
 const MODES = [["auto", "خودکار (سیستم)", "Automatic (system)"], ["light", "روشن", "Light"], ["dark", "تاریک", "Dark"]];
 

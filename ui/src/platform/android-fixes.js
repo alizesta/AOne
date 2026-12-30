@@ -138,7 +138,9 @@ export function installAndroidFixes(doc = document) {
     if (!origin || !touch) return;
 
     if (origin.area === "chat" || origin.area === "drawer") {
-      const tabs = Array.from(doc.querySelectorAll(".aone-side > button:not(.aone-theme-toggle, .aone-mobile-chats)"));
+      const tabs = /** @type {HTMLButtonElement[]} */ (
+        Array.from(doc.querySelectorAll(".aone-side > button:not(.aone-theme-toggle, .aone-mobile-chats)"))
+      );
       const currentTab = tabs.findIndex(button => button.classList.contains("selected"));
       const action = resolveAndroidSwipe(
         { x: origin.x, y: origin.y },
