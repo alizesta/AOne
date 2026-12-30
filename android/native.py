@@ -3,7 +3,6 @@ import os
 import pathlib
 import re
 import shutil
-import time
 import xml.etree.ElementTree as ET
 
 here = pathlib.Path(__file__).resolve().parent
@@ -91,8 +90,13 @@ for line in property_lines:
             current_code = int(raw)
         break
 
-build_number = int(os.environ.get("ANDROID_BUILD_NUMBER", "0") or 0)
-version_code = max(int(time.time()) + build_number, current_code + 1)
+try:
+    build_number = int(os.environ.get("ANDROID_BUILD_NUMBER", "0") or 0)
+except ValueError as error:
+    raise RuntimeError("ANDROID_BUILD_NUMBER must be an integer") from error
+if build_number < 0:
+    raise RuntimeError("ANDROID_BUILD_NUMBER cannot be negative")
+version_code = max(build_number, current_code + 1)
 if not 1 <= version_code <= 2_100_000_000:
     raise RuntimeError(f"Android versionCode is out of range: {version_code}")
 
