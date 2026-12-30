@@ -34,6 +34,7 @@ import { installAndroidVision } from "./platform/android-vision.js";
 import { installAndroidChat } from "./platform/android-chat.js";
 import { installModelSheet } from "./platform/android-model-sheet.js";
 import "./platform/android-ux.css";
+import "./platform/android-settings.css";
 import "./neon-lilac.css";
 import "./liquid.css";
 import "./settings-sidebar.css";
