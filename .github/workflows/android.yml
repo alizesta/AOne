@@ -106,6 +106,9 @@ jobs:
       - name: Prepare isolated Android Tauri target
         run: python android/prepare.py
 
+      - name: Fetch pinned Android Rust plugin sources
+        run: cargo fetch --manifest-path ui/src-tauri/Cargo.toml --locked
+
       - name: Initialize Android project
         working-directory: ui
         run: npx tauri android init --ci --skip-targets-install
