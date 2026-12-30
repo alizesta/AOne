@@ -70,7 +70,8 @@ class AndroidPrepareTests(unittest.TestCase):
             (tauri / "Cargo.toml").write_text(
                 '[package]\nname = "aone-desktop-app"\n\n[[bin]]\nname = "aone-desktop"\n'
                 '\n[dependencies]\ntauri = { version = "=2.8.0", features = ["tray-icon", "image-png"] }\n'
-                'aone-app = { path = "../../rust/aone_app" }\nta​​uri-plugin-global-shortcut = "=2.2.0"\n'.replace("​​", ""),
+                'aone-app = { path = "../../rust/aone_app" }\n'
+                'tauri-plugin-global-shortcut = "=2.2.0"\n',
                 encoding="utf-8",
             )
             desktop_config = '{"identifier":"com.kira.desktop","app":{"windows":[{"label":"main"},{"label":"companion"}]}}\n'
@@ -78,15 +79,21 @@ class AndroidPrepareTests(unittest.TestCase):
             (tauri / "capabilities/main-window.json").write_text(json.dumps({
                 "identifier": "main-window",
                 "windows": ["main", "companion"],
-                "permissions": ["allow-aone-host-dispatch", "core:event:allow-listen",
-                    "core:event:allow-unlisten", "global-shortcut:allow-register"],
+                "permissions": [
+                    "allow-aone-host-dispatch",
+                    "core:event:allow-listen",
+                    "core:event:allow-unlisten",
+                    "global-shortcut:allow-register",
+                ],
             }), encoding="utf-8")
             (tauri / "capabilities/companion-window.json").write_text("{}", encoding="utf-8")
+
             prepare_android_project(root, android)
             once = (tauri / "tauri.android.conf.json").read_text(encoding="utf-8")
             prepare_android_project(root, android)
             twice = (tauri / "tauri.android.conf.json").read_text(encoding="utf-8")
             result = json.loads(twice)
+
             self.assertEqual(once, twice)
             self.assertEqual((tauri / "tauri.conf.json").read_text(encoding="utf-8"), desktop_config)
             self.assertFalse((tauri / "capabilities/companion-window.json").exists())
@@ -95,6 +102,12 @@ class AndroidPrepareTests(unittest.TestCase):
             self.assertEqual(result["identifier"], "com.kira.app")
             self.assertEqual(result["bundle"]["android"]["minSdkVersion"], 26)
             self.assertNotIn("companion", json.dumps(result))
+            cargo = (tauri / "Cargo.toml").read_text(encoding="utf-8")
+            self.assertNotIn("tray-icon", cargo)
+            self.assertNotIn("tauri-plugin-global-shortcut", cargo)
+            build = (tauri / "build.rs").read_text(encoding="utf-8")
+            self.assertIn('"aone_host_dispatch"', build)
+            self.assertNotIn("aone_companion", build)
 
 
 if __name__ == "__main__":
