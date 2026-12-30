@@ -76,7 +76,13 @@ export function installAndroidFixes(doc = document) {
   // Settings: a list that opens one section at a time, with Memory and Voice as rows.
   let fromSettings = false;
   const closeSection = () => root.classList.remove("aone-settings-detail");
-  back.addEventListener("click", () => { win.history.back(); });
+  back.addEventListener("click", () => {
+    if ((one(".aone-memories-page") || one(".aone-voice-page")) && !fromSettings) {
+      tab(2)?.click();
+      return;
+    }
+    win.history.back();
+  });
   doc.addEventListener("click", event => {
     const target = /** @type {Element} */ (event.target);
     if (!event.isTrusted) return;
