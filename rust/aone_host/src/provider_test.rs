@@ -34,7 +34,11 @@ fn google_key_save_error(error: SettingsError) -> IpcError {
     match error {
         E::SecretTooLong => IpcError::new(
             "credential_too_large",
-            "One Google API key exceeds Windows Credential Manager's 2,560-byte per-entry limit. Shorten or replace that key.",
+            if cfg!(windows) {
+                "One Google API key exceeds Windows Credential Manager's 2,560-byte per-entry limit. Shorten or replace that key."
+            } else {
+                "One Google API key exceeds the secure credential store's 2,560-byte per-entry limit. Shorten or replace that key."
+            },
             false,
         ),
         E::TooManyKeys => IpcError::new(
@@ -44,7 +48,11 @@ fn google_key_save_error(error: SettingsError) -> IpcError {
         ),
         E::SecretVaultUnavailable => IpcError::new(
             "credential_store_unavailable",
-            "Windows Credential Manager could not complete the Google-key write for this Windows user. Check the signed-in Windows account and retry.",
+            if cfg!(windows) {
+                "Windows Credential Manager could not complete the Google-key write for this Windows user. Check the signed-in Windows account and retry."
+            } else {
+                "The secure credential store on this device could not complete the Google-key write. Check device storage availability and retry."
+            },
             true,
         ),
         E::SecretProtection => IpcError::new(
@@ -568,7 +576,12 @@ mod tests {
     fn google_key_save_errors_explain_vault_and_capacity_failures_without_secret_data() {
         let vault = google_key_save_error(SettingsError::SecretVaultUnavailable);
         assert_eq!(vault.code, "credential_store_unavailable");
-        assert!(vault.message.contains("Windows Credential Manager"));
+        if cfg!(windows) {
+            assert!(vault.message.contains("Windows Credential Manager"));
+        } else {
+            assert!(vault.message.contains("secure credential store"));
+            assert!(!vault.message.contains("Windows"));
+        }
         assert!(!vault.message.contains("api_key"));
 
         let oversized = google_key_save_error(SettingsError::SecretTooLong);
