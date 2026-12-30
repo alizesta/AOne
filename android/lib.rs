@@ -33,8 +33,21 @@ async fn aone_host_dispatch(slot: State<'_, HostSlot>, raw_json: String) -> Resu
     .map_err(|error| error.to_string())?
 }
 
+/// The Live socket reads roots from the usual Unix places, and Android has none of them, so it
+/// failed before the TLS handshake. Point it at the system store before any thread starts.
+fn use_android_root_certificates() {
+    let stores = [
+        "/apex/com.android.conscrypt/cacerts",
+        "/system/etc/security/cacerts",
+    ];
+    if let Some(store) = stores.iter().find(|store| std::path::Path::new(store).is_dir()) {
+        std::env::set_var("SSL_CERT_DIR", store);
+    }
+}
+
 #[tauri::mobile_entry_point]
 pub fn run() {
+    use_android_root_certificates();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_fs::init())
