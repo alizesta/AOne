@@ -1840,7 +1840,7 @@ export default function ChatWorkspace({ locale = "fa" }) {
                   onClick={() => { setAddMenuOpen(false); fileInputRef.current?.click(); }}><Icon name="clip" /><span>{fa ? "پیوست فایل" : "Attach file"}</span></button>
               </div>}
             </div>}
-            <textarea ref={composerRef} aria-label={text.composer} value={draft} rows={1} disabled={!bridgeReady || loading}
+            <textarea ref={composerRef} aria-label={text.composer} dir={fa ? "rtl" : "ltr"} value={draft} rows={1} disabled={!bridgeReady || loading}
               placeholder={text.composer} onChange={event => setDraft(event.target.value)}
               onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
