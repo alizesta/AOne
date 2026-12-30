@@ -17,6 +17,10 @@ on:
       - "ui/src/chat/screenshot-delivery.test.js"
       - "ui/src/styles.css"
       - "rust/aone_app/src/voice.rs"
+      - "rust/aone_host/src/settings.rs"
+      - "rust/aone_host/src/settings_runtime.rs"
+      - "rust/aone_host/src/settings_runtime/**"
+      - "rust/aone_app/src/settings/**"
       - "rust/aone_vision/src/gate.rs"
       - "rust/Cargo.toml"
       - "rust/Cargo.lock"
@@ -29,6 +33,10 @@ on:
       - "rust/aone_host/src/lib.rs"
       - "rust/aone_host/src/capture.rs"
       - "rust/aone_app/src/voice.rs"
+      - "rust/aone_host/src/settings.rs"
+      - "rust/aone_host/src/settings_runtime.rs"
+      - "rust/aone_host/src/settings_runtime/**"
+      - "rust/aone_app/src/settings/**"
       - "rust/aone_vision/src/gate.rs"
       - "rust/Cargo.toml"
       - "rust/Cargo.lock"
@@ -74,6 +82,9 @@ jobs:
 
       - name: Compile the Host
         run: cargo check --manifest-path rust/Cargo.toml --locked -p aone-host
+
+      - name: Run Settings persistence regressions (Windows and Linux)
+        run: cargo test --manifest-path rust/Cargo.toml --locked -p aone-host --lib settings_runtime::tests -- --test-threads=1 --nocapture
 
       - name: Run Eye Vision runtime state regressions
         run: cargo test --manifest-path rust/Cargo.toml --locked -p aone-host --lib vision_runtime::tests -- --test-threads=1 --nocapture
