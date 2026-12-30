@@ -62,6 +62,11 @@ export function installAndroidShell(doc = document) {
   doc.addEventListener("touchstart", event => {
     const target = /** @type {Element | null} */ (event.target);
     const touch = event.touches?.length === 1 ? event.touches[0] : null;
+    // The open drawer is mostly buttons and the list, so a swipe on it or its scrim must still close it.
+    if (root.classList.contains("aone-drawer") && !target?.closest("input, textarea")) {
+      start = touch ? { x: touch.clientX, y: touch.clientY, fromHistory: false } : null;
+      return;
+    }
     const settingsTabs = Boolean(target?.closest(".aone-settings > .aone-glass-tabs"));
     const inChatHistory = Boolean(target?.closest(".aone-message-viewport"));
     const blockedTarget = target?.closest(blocked);

@@ -66,7 +66,7 @@ export default function SettingsSidebar({ fa, value, onSelect, inline }) {
   const [slot, setSlot] = useState(null);
   useEffect(() => { setSlot(document.getElementById("aone-side-conversations")); }, []);
   const nav = <div className={"aone-settings-sidenav" + (inline ? " is-inline" : "")} dir={fa ? "rtl" : "ltr"}>
-    {TABS.map(([id, faLabel, enLabel]) => <button key={id} type="button"
+    {TABS.filter(([id]) => !(inline && id === "shortcuts")).map(([id, faLabel, enLabel]) => <button key={id} type="button"
       aria-current={value === id ? "page" : undefined} onClick={() => onSelect(id)}>
       <SidebarIcon name={id} />
       <span>{fa ? faLabel : enLabel}</span>
