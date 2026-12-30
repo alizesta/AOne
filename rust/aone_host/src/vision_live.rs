@@ -6,7 +6,7 @@
 use crate::capture::{CaptureError, CaptureHandle};
 use crate::settings_runtime::SettingsHandle;
 use aone_app::settings::SettingsAuthorizer;
-use aone_app::voice::{VoiceHandle, VoicePhase};
+use aone_app::voice::{LiveVideoStats, VoiceHandle, VoicePhase};
 use aone_core::boundary::IntoEnvelope;
 use aone_ipc::dispatch::Dispatcher;
 use aone_ipc::envelope::IpcError;
@@ -16,6 +16,7 @@ use aone_vision::privacy::{RuleKind, WindowPolicy};
 use aone_vision::service::{Admission, Mode, VisionService};
 use aone_voice_runtime::routing::VoiceRoute;
 use serde_json::{json, Value};
+#[cfg(target_os = "android")]
 use base64::Engine;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -67,8 +68,9 @@ struct Inner {
     running: AtomicBool,
     stop_requested: AtomicBool,
     last_error: Mutex<Option<String>>,
-    frames_sent: AtomicU64,
-    last_frame_sent_unix_ms: AtomicU64,
+    /// Frames of this run accepted into the transport's send queue.
+    frames_queued: AtomicU64,
+    delivery: Mutex<RunDelivery>,
     expected_frame_interval_ms: AtomicU64,
     latest_frame: Mutex<Option<CachedLiveFrame>>,
     lifecycle: Mutex<Lifecycle>,
@@ -77,6 +79,29 @@ struct Inner {
     external_session_id: Mutex<Option<String>>,
     external_eye_enabled: Mutex<Option<Arc<dyn Fn() -> bool + Send + Sync>>>,
     external_send_busy: AtomicBool,
+    /// When the last Android camera frame was accepted, for that source's cadence limit.
+    external_last_queued_unix_ms: AtomicU64,
+}
+
+/// The transport's socket writes, narrowed to the current run.
+#[derive(Default)]
+struct RunDelivery {
+    /// The transport's counters when this run started.
+    start: LiveVideoStats,
+    /// This run's part of them, as last read.
+    seen: LiveVideoStats,
+}
+
+/// Bring this run's socket-write counters up to date. Once the Live session is gone they keep
+/// the last values read.
+fn read_delivery(inner: &Inner) -> LiveVideoStats {
+    // Read before locking, so the two locks are never held together.
+    let now = inner.voice.live_video_stats().ok().flatten();
+    let mut run = inner.delivery.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(now) = now {
+        run.seen = now.since(run.start);
+    }
+    run.seen
 }
 
 #[derive(Clone, Debug)]
@@ -163,11 +188,19 @@ impl Drop for ExternalSendGuard<'_> {
 pub struct VisionLiveStatus {
     pub running: bool,
     pub last_error: Option<String>,
-    /// Number of video frames accepted by the Gemini Live transport in this run.
+    /// Frames of this run written to the Live socket. Gemini sends no receipt for video, so
+    /// this is the last stage that can be confirmed.
     pub frames_sent: u64,
-    /// Unix timestamp (milliseconds) of the most recently accepted frame.
+    /// Unix time (ms) of the latest such write on the current connection; `None` after a
+    /// reconnect until the new connection takes a frame.
     pub last_frame_sent_unix_ms: Option<u64>,
-    /// Expected upper-bound interval between accepted heartbeat frames, in milliseconds.
+    /// Frames of this run accepted into the one-slot send queue.
+    pub frames_queued: u64,
+    /// Queued frames overwritten by a newer one before they were sent.
+    pub frames_replaced: u64,
+    /// Frames whose socket write failed.
+    pub frames_failed: u64,
+    /// Expected upper-bound interval between heartbeat frames, in milliseconds.
     pub expected_frame_interval_ms: u64,
 }
 
@@ -180,8 +213,8 @@ impl VisionLiveController {
                 running: AtomicBool::new(false),
                 stop_requested: AtomicBool::new(false),
                 last_error: Mutex::new(None),
-                frames_sent: AtomicU64::new(0),
-                last_frame_sent_unix_ms: AtomicU64::new(0),
+                frames_queued: AtomicU64::new(0),
+                delivery: Mutex::default(),
                 expected_frame_interval_ms: AtomicU64::new(0),
                 latest_frame: Mutex::new(None),
                 lifecycle: Mutex::new(Lifecycle::default()),
@@ -190,6 +223,7 @@ impl VisionLiveController {
                 external_session_id: Mutex::new(None),
                 external_eye_enabled: Mutex::new(None),
                 external_send_busy: AtomicBool::new(false),
+                external_last_queued_unix_ms: AtomicU64::new(0),
             }),
         }
     }
@@ -240,7 +274,7 @@ impl VisionLiveController {
         }
         let _busy = ExternalSendGuard(&self.inner.external_send_busy);
         let now_ms = unix_now_ms();
-        let last = self.inner.last_frame_sent_unix_ms.load(Ordering::Acquire);
+        let last = self.inner.external_last_queued_unix_ms.load(Ordering::Acquire);
         let interval = self.inner.expected_frame_interval_ms.load(Ordering::Acquire).max(500);
         if last != 0 && now_ms.saturating_sub(last) < interval {
             return Ok(false);
@@ -279,8 +313,8 @@ impl VisionLiveController {
             return Err("gemini_live_video_rejected_frame".to_owned());
         }
         let accepted_at_unix_ms = unix_now_ms();
-        self.inner.last_frame_sent_unix_ms.store(accepted_at_unix_ms, Ordering::Release);
-        self.inner.frames_sent.fetch_add(1, Ordering::AcqRel);
+        self.inner.external_last_queued_unix_ms.store(accepted_at_unix_ms, Ordering::Release);
+        self.inner.frames_queued.fetch_add(1, Ordering::AcqRel);
         if !self.inner.stop_requested.load(Ordering::Acquire) {
             if let Ok(mut cached) = self.inner.latest_frame.lock() {
                 if !self.inner.stop_requested.load(Ordering::Acquire) {
@@ -324,8 +358,11 @@ impl VisionLiveController {
             lifecycle.done.take();
         }
         lifecycle.stop.take();
-        self.inner.frames_sent.store(0, Ordering::Release);
-        self.inner.last_frame_sent_unix_ms.store(0, Ordering::Release);
+        let start = self.inner.voice.live_video_stats().ok().flatten().unwrap_or_default();
+        *self.inner.delivery.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) =
+            RunDelivery { start, seen: LiveVideoStats::default() };
+        self.inner.frames_queued.store(0, Ordering::Release);
+        self.inner.external_last_queued_unix_ms.store(0, Ordering::Release);
         self.inner.stop_requested.store(false, Ordering::Release);
         clear_live_frame_cache(&self.inner.latest_frame);
         let policy = aone_vision::gate::policy_for(&config.cadence);
@@ -361,12 +398,21 @@ impl VisionLiveController {
         let last_error = self.inner.last_error.lock()
             .map(|value| value.clone())
             .unwrap_or_else(|poisoned| poisoned.into_inner().clone());
-        let last_frame_sent_unix_ms = self.inner.last_frame_sent_unix_ms.load(Ordering::Acquire);
+        let running = self.inner.running.load(Ordering::Acquire);
+        // A finished run keeps what was read when its worker ended.
+        let delivery = if running {
+            read_delivery(&self.inner)
+        } else {
+            self.inner.delivery.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).seen
+        };
         VisionLiveStatus {
-            running: self.inner.running.load(Ordering::Acquire),
+            running,
             last_error,
-            frames_sent: self.inner.frames_sent.load(Ordering::Acquire),
-            last_frame_sent_unix_ms: (last_frame_sent_unix_ms != 0).then_some(last_frame_sent_unix_ms),
+            frames_sent: delivery.written,
+            last_frame_sent_unix_ms: delivery.last_written_unix_ms,
+            frames_queued: self.inner.frames_queued.load(Ordering::Acquire),
+            frames_replaced: delivery.replaced,
+            frames_failed: delivery.failed,
             expected_frame_interval_ms: self.inner.expected_frame_interval_ms.load(Ordering::Acquire),
         }
     }
@@ -462,8 +508,10 @@ impl VisionLiveController {
         }
         lifecycle.stop.take();
 
-        self.inner.frames_sent.store(0, Ordering::Release);
-        self.inner.last_frame_sent_unix_ms.store(0, Ordering::Release);
+        let start = self.inner.voice.live_video_stats().ok().flatten().unwrap_or_default();
+        *self.inner.delivery.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) =
+            RunDelivery { start, seen: LiveVideoStats::default() };
+        self.inner.frames_queued.store(0, Ordering::Release);
         self.inner.stop_requested.store(false, Ordering::Release);
         clear_live_frame_cache(&self.inner.latest_frame);
         let policy = aone_vision::gate::policy_for(&config.cadence);
@@ -489,8 +537,10 @@ impl VisionLiveController {
                     worker_inner.notes.get(),
                     &config,
                     &worker_stop,
-                    &worker_inner.frames_sent,
-                    &worker_inner.last_frame_sent_unix_ms,
+                    &|| {
+                        worker_inner.frames_queued.fetch_add(1, Ordering::AcqRel);
+                        read_delivery(&worker_inner);
+                    },
                     &worker_inner.latest_frame,
                 );
                 if let Err(error) = result {
@@ -499,6 +549,7 @@ impl VisionLiveController {
                     }
                 }
                 let _ = worker_inner.voice.clear_live_video_frame();
+                read_delivery(&worker_inner);
                 clear_live_frame_cache(&worker_inner.latest_frame);
                 worker_inner.stop_requested.store(true, Ordering::Release);
                 worker_inner.running.store(false, Ordering::Release);
@@ -527,6 +578,8 @@ impl VisionLiveController {
 
     pub fn stop(&self) -> bool {
         if self.inner.external_camera.swap(false, Ordering::AcqRel) {
+            // The camera source has no worker, so this run's counts are kept here.
+            let _ = read_delivery(&self.inner);
             self.inner.stop_requested.store(true, Ordering::Release);
             self.inner.running.store(false, Ordering::Release);
             if let Ok(mut session) = self.inner.external_session_id.lock() {
@@ -593,8 +646,7 @@ fn run_live_worker(
     notes_source: Option<&NotesSource>,
     config: &VisionLiveConfig,
     stop: &AtomicBool,
-    frames_sent: &AtomicU64,
-    last_frame_sent_unix_ms: &AtomicU64,
+    count_queued: &dyn Fn(),
     latest_frame: &Mutex<Option<CachedLiveFrame>>,
 ) -> Result<(), String> {
     let extra_block = parse_window_rules(&config.blocklist);
@@ -779,8 +831,7 @@ fn run_live_worker(
                     });
                 }
                 let accepted_at_unix_ms = unix_now_ms();
-                last_frame_sent_unix_ms.store(accepted_at_unix_ms, Ordering::Release);
-                frames_sent.fetch_add(1, Ordering::AcqRel);
+                count_queued();
                 if !stop.load(Ordering::Acquire) {
                     if let Some(mime_type) = live_frame_mime(&job.payload) {
                         if let Ok(mut cached) = latest_frame.lock() {
@@ -961,6 +1012,9 @@ fn register<A: SettingsAuthorizer + 'static>(
             "last_error": status.last_error,
             "frames_sent": status.frames_sent,
             "last_frame_sent_unix_ms": status.last_frame_sent_unix_ms,
+            "frames_queued": status.frames_queued,
+            "frames_replaced": status.frames_replaced,
+            "frames_failed": status.frames_failed,
             "expected_frame_interval_ms": status.expected_frame_interval_ms,
         }))
     }))?;
@@ -1078,81 +1132,5 @@ pub fn register_commands<A: SettingsAuthorizer + 'static>(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn privacy_and_invalid_capture_failures_invalidate_cached_live_frames() {
-        assert!(invalidate_live_frame_for_capture_error(CaptureError::PrivacyDenied));
-        assert!(invalidate_live_frame_for_capture_error(CaptureError::ForegroundWindowBlocked));
-        assert!(invalidate_live_frame_for_capture_error(CaptureError::ForegroundChanged));
-        assert!(invalidate_live_frame_for_capture_error(CaptureError::WindowIdentityUnavailable));
-        assert!(invalidate_live_frame_for_capture_error(CaptureError::InvalidFrame));
-        assert!(!invalidate_live_frame_for_capture_error(CaptureError::Busy));
-        assert!(!invalidate_live_frame_for_capture_error(CaptureError::Timeout));
-        assert!(!invalidate_live_frame_for_capture_error(CaptureError::FrameBudget));
-
-        assert!(privacy_drop_invalidates_live_frame("blocked_exe"));
-        assert!(privacy_drop_invalidates_live_frame("foreground_window_unidentified"));
-        assert!(!privacy_drop_invalidates_live_frame("cadence_or_unchanged"));
-        assert!(!privacy_drop_invalidates_live_frame("frame_budget_exhausted"));
-    }
-
-    #[test]
-    fn cached_live_frame_requires_fresh_transport_acceptance_and_clears_on_stop() {
-        let max_age = Duration::from_secs(2);
-        assert!(cached_live_frame_is_fresh(1_000, 3_000, max_age));
-        assert!(!cached_live_frame_is_fresh(1_000, 3_001, max_age));
-
-        let cache = Mutex::new(Some(CachedLiveFrame {
-            image: vec![1, 2, 3],
-            mime_type: "image/png",
-            accepted_at_unix_ms: 1_000,
-        }));
-        clear_live_frame_cache(&cache);
-        assert!(cache.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).is_none());
-    }
-
-    #[test]
-    fn live_frame_cache_accepts_only_bounded_jpeg_or_complete_png_images() {
-        let png = [
-            0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a,
-            b'I', b'E', b'N', b'D', 0xae, b'B', 0x60, 0x82,
-        ];
-        let jpeg = [0xff, 0xd8, 1, 2, 3, 4, 0xff, 0xd9];
-        assert_eq!(live_frame_mime(&png), Some("image/png"));
-        assert_eq!(live_frame_mime(&jpeg), Some("image/jpeg"));
-        assert_eq!(live_frame_mime(b"not-image"), None);
-        assert_eq!(live_frame_mime(&vec![0; MAX_LIVE_FRAME_CACHE_BYTES + 1]), None);
-    }
-
-    #[test]
-    fn live_window_rules_preserve_kind_and_reject_unknown_entries() {
-        let rules = parse_window_rules(&[
-            "exe:password.exe".to_owned(),
-            "title:*private*".to_owned(),
-            "path:*\\secure\\*".to_owned(),
-            "unknown:ignored".to_owned(),
-            "exe:   ".to_owned(),
-        ]);
-        assert_eq!(rules.len(), 3);
-        assert_eq!(rules[0], (RuleKind::Exe, "password.exe".to_owned()));
-        assert_eq!(rules[1], (RuleKind::Title, "*private*".to_owned()));
-    }
-
-    #[test]
-    fn settings_lookup_reads_the_host_snapshot_map_and_uses_safe_defaults() {
-        let values = BTreeMap::from([
-            ("monitor".to_owned(), Value::String("  DISPLAY1  ".to_owned())),
-        ]);
-        assert_eq!(setting_string(&values, "monitor", "auto"), "DISPLAY1");
-        assert_eq!(setting_string(&values, "missing", "auto"), "auto");
-    }
-
-    #[test]
-    fn cadence_reader_is_closed_to_unknown_profiles() {
-        // The helper always returns a value accepted by policy_for; the file-level
-        // behavior is exercised by its default branch where a user has no saved mode.
-        assert_eq!(read_cadence(Path::new("/path/that/does/not/exist")), "smart");
-    }
-}
+#[path = "vision_live_tests.rs"]
+mod tests;
