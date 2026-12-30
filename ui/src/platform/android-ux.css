@@ -46,7 +46,7 @@
     display: grid !important;
     grid-row: 2 !important;
     grid-column: 2 !important;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, .9fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px;
     width: 100% !important;
     min-width: 0 !important;
@@ -65,29 +65,34 @@
     line-height: 1;
   }
   html.aone-android .aone-app .aone-chat-main .aone-effort label > span {
-    display: block !important;
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
     overflow: hidden;
-    padding-inline: 4px;
-    color: #b98d9a;
-    font-size: .54rem !important;
-    line-height: 1 !important;
-    text-overflow: ellipsis;
+    clip-path: inset(50%);
     white-space: nowrap;
   }
   html.aone-android .aone-app .aone-chat-main .aone-effort select {
     flex: none !important;
     width: 100% !important;
     min-width: 0 !important;
-    height: 25px !important;
-    min-height: 25px !important;
+    height: 34px !important;
+    min-height: 34px !important;
     max-width: 100%;
     padding: 0 6px !important;
     overflow: hidden;
     border: 1px solid rgba(194,46,83,.35);
-    border-radius: 8px;
-    font-size: .66rem !important;
-    line-height: 1.1;
+    border-radius: 999px;
+    font-size: .74rem !important;
     text-overflow: ellipsis;
+  }
+  /* The composer itself glows on focus; a second frame around the text looked broken. */
+  html.aone-android.aone-android .aone-app .aone-composer textarea,
+  html.aone-android.aone-android .aone-app .aone-composer textarea:focus-visible {
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
   }
 
   html.aone-android .aone-app .aone-chat-main .aone-composer > .aone-android-mic {
@@ -144,3 +149,16 @@ html.aone-android .aone-android-page-back { align-self: flex-start; min-height: 
 html.aone-android.aone-android:not(.aone-settings-detail) .aone-app .aone-android-section:not(:has(.aone-memories-page, .aone-voice-page)) > :not(.aone-settings-sidenav) { display: none !important; }
 html.aone-android.aone-android.aone-settings-detail .aone-app .aone-android-section > .aone-settings-sidenav,
 html.aone-android.aone-android .aone-app .aone-android-section:has(.aone-memories-page, .aone-voice-page) > .aone-settings-sidenav { display: none !important; }
+
+/* The chats drawer slides in and out instead of popping. */
+html.aone-android.aone-android.aone-drawer .aone-app .aone-side #aone-side-conversations { display: flex; transform: none; }
+html.aone-android .aone-app .aone-side #aone-side-conversations { transform: translateX(-105%); transition: transform .26s cubic-bezier(.2,.8,.2,1), display .26s allow-discrete; }
+html.aone-android.aone-android.aone-drawer .aone-mobile-scrim { display: block; opacity: 1; pointer-events: auto; }
+html.aone-android.aone-android .aone-mobile-scrim { opacity: 0; pointer-events: none; transition: opacity .26s ease, display .26s allow-discrete; }
+@starting-style {
+  html.aone-android.aone-android.aone-drawer .aone-app .aone-side #aone-side-conversations { transform: translateX(-105%); }
+  html.aone-android.aone-android.aone-drawer .aone-mobile-scrim { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.aone-android .aone-app .aone-side #aone-side-conversations, html.aone-android .aone-mobile-scrim { transition: none; }
+}

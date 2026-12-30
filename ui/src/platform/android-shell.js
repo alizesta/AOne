@@ -52,7 +52,52 @@ export function installAndroidShell(doc = document) {
   visual?.addEventListener("resize", updateVisibleViewport, { passive: true });
   visual?.addEventListener("scroll", updateVisibleViewport, { passive: true });
 
+  const TABS = ".aone-side > button:not(.aone-theme-toggle, .aone-mobile-chats)";
+  const reduced = () => Boolean(doc.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  const page = () => /** @type {HTMLElement | null} */ (doc.querySelector(".aone-app .layout > :not(.aone-side)"));
+  // A new page slides in from the side it lives on: tab taps, swipes and settings sections.
+  const slide = offset => doc.defaultView?.requestAnimationFrame(() => {
+    if (!reduced()) page()?.animate?.(
+      [{ transform: `translateX(${offset}px)`, opacity: 0.3 }, { transform: "none", opacity: 1 }],
+      { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+  });
+  const tabIndex = () => all(TABS).findIndex(button => button.classList.contains("selected"));
+  doc.addEventListener("click", event => {
+    if (!(/** @type {Element | null} */ (event.target))?.closest(TABS)) return;
+    const before = tabIndex();
+    doc.defaultView?.requestAnimationFrame(() => {
+      const after = tabIndex();
+      if (after >= 0 && after !== before) slide(after > before ? 48 : -48);
+    });
+  }, true);
+  let detail = root.classList.contains("aone-settings-detail");
+  new MutationObserver(() => {
+    const open = root.classList.contains("aone-settings-detail");
+    if (open === detail) return;
+    detail = open;
+    slide((root.lang === "fa") === open ? -48 : 48);
+  }).observe(root, { attributes: true, attributeFilter: ["class"] });
+
   let start = null;
+  // The page follows the finger a little, then settles back or gives way to the next one.
+  const release = () => {
+    const node = page();
+    const from = node?.style.translate;
+    if (!node || !from) return;
+    node.style.translate = "";
+    if (!reduced()) node.animate?.([{ translate: from }, { translate: "0px" }], { duration: 180, easing: "ease-out" });
+  };
+  doc.addEventListener("touchmove", event => {
+    const touch = event.touches?.[0];
+    if (!start || !touch || root.classList.contains("aone-drawer")) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    const node = page();
+    if (!node || (start.fromHistory && dx > 0) || Math.abs(dx) < 12 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    const next = tabIndex() + (dx < 0 ? 1 : -1);
+    const pull = next >= 0 && next < all(TABS).length ? 0.35 : 0.08;
+    node.style.translate = Math.max(-72, Math.min(72, dx * pull)) + "px";
+  }, { passive: true });
   const blocked = [
     "input", "textarea", "select", "button", "a", "pre", "table",
     "[role=tablist]", "[role=dialog]", "[role=button]", ".aone-glass-slider",
@@ -67,7 +112,8 @@ export function installAndroidShell(doc = document) {
       start = touch ? { x: touch.clientX, y: touch.clientY, fromHistory: false } : null;
       return;
     }
-    const settingsTabs = Boolean(target?.closest(".aone-settings > .aone-glass-tabs"));
+    // Settings rows are buttons, but a horizontal drag across them is still a page swipe.
+    const settingsTabs = Boolean(target?.closest(".aone-settings > .aone-glass-tabs, .aone-android-section > .aone-settings-sidenav"));
     const inChatHistory = Boolean(target?.closest(".aone-message-viewport"));
     const blockedTarget = target?.closest(blocked);
     const allowed = !blockedTarget || settingsTabs;
@@ -79,6 +125,7 @@ export function installAndroidShell(doc = document) {
   }, { passive: true });
 
   const finishSwipe = event => {
+    release();
     if (!start) return;
     const origin = start;
     const touch = event.changedTouches?.[0];
@@ -114,13 +161,13 @@ export function installAndroidShell(doc = document) {
       const next = sections[index + (settings.getAttribute("dir") === "rtl" ? -step : step)];
       if (next) { next.click(); next.scrollIntoView({ block: "nearest", inline: "nearest" }); return; }
     }
-    const [chat, library, settingsPage] = all(".aone-side > button:not(.aone-theme-toggle, .aone-mobile-chats)");
+    const [chat, library, settingsPage] = all(TABS);
     const tabs = [chat, library, settingsPage];
     const current = tabs.findIndex(button => button?.classList.contains("selected"));
     if (current >= 0) tabs[current + step]?.click();
   };
   doc.addEventListener("touchend", finishSwipe, { passive: true });
-  doc.addEventListener("touchcancel", () => { start = null; }, { passive: true });
+  doc.addEventListener("touchcancel", () => { start = null; release(); }, { passive: true });
   doc.addEventListener("click", event => {
     const target = /** @type {Element | null} */ (event.target);
     if (target?.closest(".aone-conversation-select, .aone-rail-heading button")) root.classList.remove("aone-drawer");

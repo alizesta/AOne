@@ -18,9 +18,9 @@ html.aone-android .aone-app .aone-side.nav>button svg,html.aone-android .aone-ap
 html.aone-android .aone-app .aone-side.nav>button small,html.aone-android .aone-app .aone-side.nav>button>span:not(.aone-icon){display:block;max-width:100%;margin:0;overflow:hidden;font-size:.72rem;line-height:1.15;text-overflow:ellipsis;white-space:nowrap}
 html.aone-android .aone-app .aone-side.nav>button.selected{color:#fff0f4;background:#c22e53;box-shadow:0 0 18px rgba(194,46,83,.36)}
 html.aone-android .aone-app .aone-side.nav>button.aone-theme-toggle{border:0;background:transparent}
-html.aone-android.aone-drawer .aone-app .aone-side #aone-side-conversations{display:flex;position:fixed;z-index:60;top:0;bottom:0;left:0;right:auto;width:min(86vw,340px);box-sizing:border-box;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 16px) 14px 16px;overflow-y:auto;background:light-dark(#e5e5e8,#0b0b0b);box-shadow:12px 0 40px rgba(0,0,0,.45)}
-html.aone-android.aone-drawer .aone-mobile-scrim{display:block;position:fixed;z-index:50;inset:0 0 0 min(86vw,340px);border:0;background:light-dark(rgba(238,238,241,.6),rgba(13,13,13,.6))}
-html.aone-android.aone-drawer .aone-app .layout>.aone-side{backdrop-filter:none;-webkit-backdrop-filter:none;transform:none;filter:none}
+html.aone-android.aone-android .aone-app .aone-side #aone-side-conversations{position:fixed;z-index:60;top:0;bottom:0;left:0;right:auto;width:min(86vw,340px);box-sizing:border-box;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 16px) 14px 16px;overflow-y:auto;background:light-dark(#e5e5e8,#0b0b0b);box-shadow:12px 0 40px rgba(0,0,0,.45)}
+html.aone-android.aone-android .aone-mobile-scrim{position:fixed;z-index:50;inset:0 0 0 min(86vw,340px);border:0;background:light-dark(rgba(238,238,241,.6),rgba(13,13,13,.6))}
+html.aone-android .aone-app .layout>.aone-side{backdrop-filter:none;-webkit-backdrop-filter:none;transform:none;filter:none}
 html.aone-android .aone-app .aone-chat-workspace,html.aone-android .aone-app .aone-chat-workspace.is-history-open{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;width:100%;height:100%!important;min-height:0!important;gap:0}
 html.aone-android .aone-app .aone-chat-workspace>.aone-chat-side-rail{display:none!important}
 html.aone-android .aone-app .aone-chat-main{display:flex;width:100%;height:100%!important;max-height:100%!important;min-height:0!important;margin:0!important;overflow:hidden}
