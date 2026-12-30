@@ -1820,7 +1820,7 @@ export default function ChatWorkspace({ locale = "fa" }) {
               disabled={!bridgeReady || loading || isBusy || attachmentBusy}
               onChange={event => { void addFiles(event.target.files); event.target.value = ""; }} />
             {IS_ANDROID ? <>
-              <button className="aone-composer-tool" type="button" disabled={!bridgeReady || loading || busy || attachmentBusy}
+              <button className="aone-composer-tool aone-composer-attach" type="button" disabled={!bridgeReady || loading || busy || attachmentBusy}
                 title={text.attachment} aria-label={text.attachment} onClick={() => fileInputRef.current?.click()}><Icon name="plus" /></button>
               <button className={eyeEnabled ? "aone-composer-tool is-on" : "aone-composer-tool"} type="button" aria-pressed={eyeEnabled} disabled={!bridgeReady || loading || liveBusy}
                 title="Eye Vision" aria-label="Eye Vision" onClick={() => void toggleEye()}><Icon name="eye" /></button>
@@ -1861,7 +1861,7 @@ export default function ChatWorkspace({ locale = "fa" }) {
               aria-label={dictation === "recording" ? (fa ? "پایان ضبط" : "Finish recording") : (fa ? "گفتار به متن" : "Speech to text")}
               onClick={() => void (dictation === "recording" ? stopDictation() : startDictation())}><Icon name={dictation === "recording" ? "stop" : "voice"} /></button>}
             {isBusy && viewingRun && <button className="aone-send-button is-stop" type="button" onClick={cancel} title={text.stop} aria-label={text.stop}><Icon name="stop" /></button>}
-            {(!isBusy || !viewingRun || draft.trim()) && <button className="aone-send-button" type="submit" disabled={(!draft.trim() && attachments.length === 0) || !bridgeReady || loading || attachmentBusy} title={text.send} aria-label={text.send}><Icon name="send" /></button>}
+            {(draft.trim() || attachments.length > 0) && <button className="aone-send-button" type="submit" disabled={!bridgeReady || loading || attachmentBusy || (isBusy && viewingRun && attachments.length > 0)} title={text.send} aria-label={text.send}><Icon name="send" /></button>}
           </form>
           {(statusMessage || pendingEditTurn || restorableId) && <div className="aone-composer-footer">
             <span>{statusMessage}</span>
