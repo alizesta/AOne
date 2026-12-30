@@ -1,6 +1,7 @@
 import "../android.css";
 
-// Phone-only behaviour: top-left chat list, swipes between tabs, language and theme controls.
+// Phone-only behaviour: top-left chat list, swipes between tabs and the language control.
+// The theme button belongs to android-fixes.js.
 export function installAndroidShell() {
   const root = document.documentElement;
   root.classList.add("aone-android");
@@ -16,11 +17,6 @@ export function installAndroidShell() {
   menu.addEventListener("click", () => root.classList.toggle("aone-drawer"));
   document.body.append(menu);
 
-  const theme = document.createElement("button");
-  theme.type = "button";
-  theme.className = "aone-android-theme";
-  theme.addEventListener("click", () => all(".aone-theme-toggle")[0]?.click());
-
   const language = document.createElement("label");
   language.className = "aone-setting-row aone-android-language";
   const name = document.createElement("span");
@@ -33,11 +29,6 @@ export function installAndroidShell() {
   let scaleReset = false;
   const sync = () => {
     menu.hidden = !document.querySelector(".aone-chat-workspace");
-    const slot = document.getElementById("aone-side-conversations");
-    if (slot && !slot.contains(theme)) slot.prepend(theme);
-    const toggle = all(".aone-theme-toggle")[0];
-    const label = toggle ? [...toggle.children].map(c => c.textContent).join(" ") : "";
-    if (theme.textContent !== label) theme.textContent = label;
     // Text size was removed on the phone: return an older choice to 100%.
     const full = prefButton("100%");
     if (full && !scaleReset) { scaleReset = true; full.click(); }

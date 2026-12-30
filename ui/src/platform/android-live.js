@@ -3,11 +3,72 @@ import { isGeminiLiveReady } from "../chat/live-status.js";
 import { call } from "../bridge/call.js";
 import { installAndroidShell } from "./android-shell.js";
 
+// The theme button shows only its icon: the first character of its label.
+function installThemeIcon() {
+  const sync = () => document.querySelectorAll(".aone-android-theme").forEach(node => {
+    const text = (node.textContent || "").trim();
+    const icon = Array.from(text)[0] || "\u2600";
+    if (node.getAttribute("data-icon") === icon) return;
+    node.setAttribute("data-icon", icon);
+    node.setAttribute("aria-label", text);
+  });
+  new MutationObserver(sync).observe(document.body, { childList: true, subtree: true, characterData: true });
+  sync();
+}
+
+// + opens a menu: Live vision, Web search, Attach files. The hidden buttons still do the work.
+function installPlusMenu() {
+  const menu = document.createElement("div");
+  menu.className = "aone-android-plus";
+  menu.hidden = true;
+  document.body.append(menu);
+  let passing = false;
+  document.addEventListener("click", event => {
+    const target = /** @type {Element} */ (event.target);
+    const plus = /** @type {HTMLButtonElement | null} */ (target.closest?.(".aone-composer > .aone-composer-tool:not([aria-pressed])"));
+    if (!plus || passing) {
+      if (!menu.contains(target)) menu.hidden = true;
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!menu.hidden) { menu.hidden = true; return; }
+    const tools = plus.parentElement?.querySelectorAll(".aone-composer-tool[aria-pressed]:not(.aone-android-mic)") ?? [];
+    const [eye, web] = /** @type {HTMLButtonElement[]} */ (Array.from(tools));
+    const fa = document.documentElement.lang === "fa";
+    const entries = /** @type {[HTMLButtonElement | undefined, string][]} */ ([
+      [eye, fa ? "لایو ویژن" : "Live vision"],
+      [web, fa ? "جست‌وجوی وب" : "Web search"],
+      [plus, fa ? "پیوست فایل" : "Attach files"]
+    ]);
+    menu.replaceChildren(...entries.map(([original, label]) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.textContent = (original?.getAttribute("aria-pressed") === "true" ? "✓ " : "") + label;
+      item.disabled = !original || original.disabled;
+      item.addEventListener("click", () => {
+        menu.hidden = true;
+        passing = true;
+        original?.click();
+        passing = false;
+      });
+      return item;
+    }));
+    const box = plus.getBoundingClientRect();
+    menu.style.bottom = `${window.innerHeight - box.top + 8}px`;
+    menu.hidden = false;
+    // In Persian the + sits on the right, so keep the menu inside the screen.
+    menu.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+  }, true);
+}
+
 // Android only: tells the native shell when Live is on and what was answered, for the background
 // service and the floating island. Does nothing where window.KiraAndroid is absent.
 export function installAndroidLive() {
   if (!/Android/i.test(navigator.userAgent)) return;
   installAndroidShell();
+  installThemeIcon();
+  installPlusMenu();
   const native = () => /** @type {any} */ (window).KiraAndroid;
   let live = false;
   listenLiveReplies(text => native()?.reply(String(text)));
