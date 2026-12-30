@@ -20,7 +20,7 @@ export function installAndroidFixes(doc = document) {
   };
   const theme = button("aone-android-theme", "");
   const latest = button("aone-android-latest", "↓");
-  const back = button("aone-android-back", "");
+  const back = button("aone-android-page-back", "");
   latest.hidden = true;
   theme.addEventListener("click", () => one(".aone-theme-toggle")?.click());
   doc.body.append(latest);
