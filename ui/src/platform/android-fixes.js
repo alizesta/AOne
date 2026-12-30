@@ -76,22 +76,37 @@ export function installAndroidFixes(doc = document) {
   // Settings: a list that opens one section at a time, with Memory and Voice as rows.
   let fromSettings = false;
   const closeSection = () => root.classList.remove("aone-settings-detail");
-  back.addEventListener("click", () => { closeSection(); win.history.back(); });
+  back.addEventListener("click", () => { win.history.back(); });
   doc.addEventListener("click", event => {
     const target = /** @type {Element} */ (event.target);
     if (!event.isTrusted) return;
+    if (target.closest?.(".aone-side > button")) closeSection();
+
+    const sidebarButton = target.closest?.(".aone-android-section > .aone-settings-sidenav button");
+    if (sidebarButton) {
+      const buttons = [...doc.querySelectorAll(".aone-android-section > .aone-settings-sidenav button")];
+      const index = buttons.indexOf(sidebarButton);
+      // Memories and Voice are separate routes, not detail sections inside Settings.
+      if (index === 5 || index === 6) {
+        fromSettings = true;
+        win.history.pushState({ aone: "page" }, "");
+        return;
+      }
+      root.classList.add("aone-settings-detail");
+      win.history.pushState({ aone: "section" }, "");
+      one(".aone-settings-wrap")?.scrollTo(0, 0);
+      return;
+    }
+
     if (target.closest?.(".aone-settings > .aone-glass-tabs > button")) {
       root.classList.add("aone-settings-detail");
       win.history.pushState({ aone: "section" }, "");
       one(".aone-settings-wrap")?.scrollTo(0, 0);
-    } else if (target.closest?.(".aone-settings-memory > button")) {
-      fromSettings = true;
-      win.history.pushState({ aone: "page" }, "");
     }
   }, true);
   win.addEventListener("popstate", () => {
     if (root.classList.contains("aone-settings-detail")) { closeSection(); return; }
-    if (fromSettings && !one(".aone-settings")) tab(2)?.click();
+    if (fromSettings && (one(".aone-memories-page") || one(".aone-voice-page"))) tab(2)?.click();
     fromSettings = false;
   });
   let start = null;
@@ -119,9 +134,9 @@ export function installAndroidFixes(doc = document) {
     const toggle = one(".aone-theme-toggle");
     const label = toggle ? [...toggle.children].map(node => node.textContent).join(" ") : "";
     if (theme.textContent !== label) theme.textContent = label;
-    const wrap = one(".aone-settings-wrap");
-    if (wrap && !wrap.contains(back)) wrap.prepend(back);
-    if (!wrap) closeSection();
+    const page = one(".aone-memories-page, .aone-voice-page, .aone-settings-wrap");
+    if (page && !page.contains(back)) page.prepend(back);
+    if (!page && root.classList.contains("aone-settings-detail")) closeSection();
     const title = "‹ " + (root.lang === "fa" ? "تنظیمات" : "Settings");
     if (back.textContent !== title) back.textContent = title;
     const box = viewport();
