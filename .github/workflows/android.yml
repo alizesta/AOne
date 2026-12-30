@@ -1,0 +1,148 @@
+name: Android APK
+
+on:
+  push:
+    branches:
+      - new-main
+    paths:
+      - "android/**"
+      - "rust/**"
+      - "ui/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and verify signed Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ANDROID_BUILD_NUMBER: ${{ github.run_number }}
+      ANDROID_BUILD_TOOLS_VERSION: "35.0.0"
+      AVAN_RELEASE_KEYSTORE_BASE64: ${{ secrets.AVAN_RELEASE_KEYSTORE_BASE64 }}
+      AVAN_RELEASE_STORE_PASSWORD: ${{ secrets.AVAN_RELEASE_STORE_PASSWORD }}
+      AVAN_RELEASE_KEY_PASSWORD: ${{ secrets.AVAN_RELEASE_KEY_PASSWORD }}
+      AVAN_RELEASE_KEY_ALIAS: ${{ secrets.AVAN_RELEASE_KEY_ALIAS }}
+      AVAN_RELEASE_CERT_SHA256: ${{ secrets.AVAN_RELEASE_CERT_SHA256 }}
+
+    steps:
+      - name: Checkout AOne monorepo
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.20.0"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK, NDK and build tools
+        shell: bash
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" "ndk;27.0.12077973"
+          echo "ANDROID_HOME=${ANDROID_HOME}" >> "$GITHUB_ENV"
+          echo "NDK_HOME=${ANDROID_HOME}/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo "${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}" >> "$GITHUB_PATH"
+
+      - name: Install Rust Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust -> target
+            ui/src-tauri -> target
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Install UI dependencies
+        working-directory: ui
+        run: npm ci
+
+      - name: Check bridge, UI types and tests
+        working-directory: ui
+        run: |
+          npm run contracts:check
+          npm run typecheck
+          npm test
+
+      - name: Test Android preparation and Release signing logic
+        run: python -m unittest discover -s android -p "*_test.py" -v
+
+      - name: Prepare isolated Android Tauri target
+        run: python android/prepare.py
+
+      - name: Initialize Android project
+        working-directory: ui
+        run: npx tauri android init --ci --skip-targets-install
+
+      - name: Build Release APK
+        working-directory: ui
+        run: npx tauri android build --target aarch64 --apk --ci
+
+      - name: Verify package ID and Release certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find ui/src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          aapt dump badging "$APK" | grep -F "package: name='com.kira.app'"
+          python - "$APK" <<'PY'
+          import hashlib
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          apk = pathlib.Path(sys.argv[1])
+          result = subprocess.run(
+              ["apksigner", "verify", "--print-certs", str(apk)],
+              check=True,
+              capture_output=True,
+              text=True,
+          )
+          match = re.search(r"certificate SHA-256 digest: ([0-9a-fA-F]+)", result.stdout)
+          if not match:
+              raise SystemExit("APK signer did not report a SHA-256 certificate fingerprint")
+          expected = re.sub(r"[^0-9A-Fa-f]", "", os.environ["AVAN_RELEASE_CERT_SHA256"]).upper()
+          actual = match.group(1).upper()
+          if actual != expected:
+              raise SystemExit("APK Release certificate does not match the configured certificate")
+          print("APK signature is valid and matches the configured Avan Release certificate.")
+          print(f"APK SHA-256: {hashlib.sha256(apk.read_bytes()).hexdigest()}")
+          PY
+
+      - name: Upload verified APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aone-android-${{ github.run_number }}
+          path: ui/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
