@@ -40,6 +40,7 @@ import "./liquid.css";
 import "./settings-sidebar.css";
 import "./conversation-rail.css";
 import { installThemePicker } from "./theme-picker.js";
+import { installWallpaperPicker } from "./wallpaper-picker.js";
 import { installPersonaEditor } from "./persona-editor.js";
 
 if (new URLSearchParams(window.location.search).get("window") === "companion") {
@@ -51,6 +52,7 @@ installErrorReporter((command, payload) => call(command, payload, "kira"));
 installTooltips();
 installScreenshotViewer();
 installThemePicker();
+installWallpaperPicker();
 installFontPicker(import.meta.glob("./fonts/*.{ttf,otf,woff,woff2}", { eager: true, query: "?url", import: "default" }));
 if (document.documentElement.dataset.aoneCompanion !== "true") {
   installShortcuts();
