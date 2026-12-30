@@ -1,0 +1,29 @@
+name: tmp tracker M4
+on:
+  push:
+    branches: [new-main]
+    paths: [".github/workflows/tmp-tracker-m4.yml"]
+permissions:
+  contents: write
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path("PROJECT_TRACKER.md")
+          lines = p.read_text(encoding="utf-8").split("\n")
+          hits = [i for i, l in enumerate(lines) if l.startswith("  - [ ] **M4 ")]
+          assert len(hits) == 1
+          i = hits[0]
+          lines[i] = lines[i].replace("[ ]", "[x]", 1) + " **انجام شد (کلاود ۳):** ماژول‌های UI در `ui/src/platform/` فعال‌اند و پنج کپی قدیمی و بی‌استفاده در `android/` پاک شدند؛ منابع Native و ساخت (`lib.rs`، `keystore.rs`، `KiraNative.kt`، `prepare.py`، `native.py`، `signing.py`) در `android/` می‌مانند و وصله‌هایشان موضوع M5 است. `legacy-android/` در این مخزن وجود ندارد. Android run 38 روی `fcea5e7` موفق."
+          p.write_text("\n".join(lines), encoding="utf-8")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs(tracker): mark ANDROID-MERGE M4 done (Claude 3)" PROJECT_TRACKER.md
+          git pull --rebase origin new-main
+          git push origin HEAD:new-main
