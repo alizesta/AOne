@@ -1,0 +1,31 @@
+name: tmp-effort-fix
+on:
+  push:
+    branches: [new-main]
+    paths: [".github/workflows/tmp-effort-fix.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: new-main
+      - name: Raise set_model_pref priority limit
+        run: |
+          f=aone/ui_bridge/ui-bridge-v1.schema.json
+          sed -i '/"providers.set_model_pref": {/,/"additionalProperties": false/ s/"maximum": 1000$/"maximum": 9005/' "$f"
+          python3 -m json.tool "$f" >/dev/null
+          test "$(git diff --numstat -- "$f" | cut -f1)" = 1
+          git rm -q .github/workflows/tmp-effort-fix.yml
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git commit -qam "fix(effort): allow picker priorities 9001-9005 in set_model_pref (Claude 3)"
+          git pull -q --rebase origin new-main
+          git push -q origin HEAD:new-main
+      - name: Build Android APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run android.yml --ref new-main
