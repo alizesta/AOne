@@ -616,10 +616,18 @@ fn ensure_immutable_backup(
         if let Ok(file) = OpenOptions::new().write(true).open(path) {
             let _ = file.set_modified(SystemTime::now());
         }
-        return Ok(());
+        return sync_settings_directory(settings_path.parent().unwrap_or_else(|| Path::new(".")));
     }
 
-    // The path is derived from the expected source revision. A differing regular file is
+    let settings_name = settings_path.file_name().and_then(|name| name.to_str())
+        .unwrap_or("settings.json");
+    if backup_bytes_are_verified(path, settings_name, &existing) {
+        // A different, valid document under the same content-addressed name must never be
+        // replaced, even in the (extremely unlikely) event of a revision collision.
+        return Err(SettingsError::BackupVerification);
+    }
+
+    // The path is derived from the expected source revision. An unverified regular file is
     // an interrupted/invalid publication, not a valid prior revision. Recreate it exclusively.
     fs::remove_file(path).map_err(|_| SettingsError::Persistence)?;
     write_backup_synced(path, settings_path, bytes)
