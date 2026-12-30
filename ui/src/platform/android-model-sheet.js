@@ -70,7 +70,7 @@ export function installModelSheet(doc = document) {
       if (page === "effort") {
         const levels = card();
         for (const o of effort.options) {
-          if (o.value) row(levels, o.text, "", o.value === effort.value ? "✓" : "", () => { choose(effort, o.value); show(""); }, o.value === effort.value);
+          row(levels, o.text, "", o.value === effort.value ? "✓" : "", () => { choose(effort, o.value); show(""); }, o.value === effort.value);
         }
         return;
       }
@@ -78,7 +78,7 @@ export function installModelSheet(doc = document) {
       for (const id of list) row(group, short(id), about(id), id === models.value ? "✓" : "", () => { bump(id); choose(models, id); sheet.remove(); }, id === models.value);
       if (!list.length) add("small", page ? "No other models." : "No models yet. Add a Google key in Settings.", box);
       if (page) return;
-      row(card(), "Effort", "", (effort.selectedOptions[0]?.text ?? "") + "  ›", () => show("effort"));
+      if (!effort.disabled) row(card(), "Effort", "", (effort.selectedOptions[0]?.text ?? "") + "  ›", () => show("effort"));
       row(card(), "More models", "", "›", () => show("more"));
     };
     sheet.onclick = event => { if (event.target === sheet) sheet.remove(); };
