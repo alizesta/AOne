@@ -23,6 +23,8 @@
     max-height: 112px;
     padding: 7px 10px !important;
     line-height: 1.45;
+    text-align: start !important;
+    unicode-bidi: plaintext;
     box-sizing: border-box;
   }
 
