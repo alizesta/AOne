@@ -107,7 +107,7 @@ jobs:
         run: python android/prepare.py
 
       - name: Fetch pinned Android Rust plugin sources
-        run: cargo fetch --manifest-path ui/src-tauri/Cargo.toml --locked
+        run: cargo fetch --manifest-path ui/src-tauri/Cargo.toml
 
       - name: Initialize Android project
         working-directory: ui
