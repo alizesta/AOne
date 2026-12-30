@@ -198,6 +198,19 @@
     box-shadow: 0 5px 18px light-dark(rgba(45,37,43,.08), rgba(0,0,0,.12)), inset 0 1px 0 light-dark(rgba(255,255,255,.85), rgba(255,255,255,.025));
   }
 
+  /* One continuous card: the groups touch and only a hairline separates them. */
+  html.aone-android .aone-app .aone-settings-sidenav__group:has(+ .aone-settings-sidenav__group) {
+    margin-bottom: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  html.aone-android .aone-app .aone-settings-sidenav__group + .aone-settings-sidenav__group {
+    border-top-width: 0;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
+
   html.aone-android .aone-app .aone-settings-sidenav__group button {
     display: flex !important;
     flex: 0 0 66px !important;
