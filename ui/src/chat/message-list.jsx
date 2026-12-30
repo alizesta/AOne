@@ -202,6 +202,11 @@ export function VirtualMessageList({ messages, supplementalMessages = [], stream
   const renderedRef = useRef(rendered);
   const streamingRef = useRef(hasStreaming);
   const anchorRef = useRef(null);
+  const anchorConversationRef = useRef(conversationId);
+  if (anchorConversationRef.current !== conversationId) {
+    anchorConversationRef.current = conversationId;
+    anchorRef.current = null;
+  }
   renderedRef.current = rendered;
   streamingRef.current = hasStreaming;
 
