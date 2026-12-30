@@ -90,10 +90,9 @@ export function installAndroidFixes(doc = document) {
 
     const sidebarButton = target.closest?.(".aone-android-section > .aone-settings-sidenav button");
     if (sidebarButton) {
-      const buttons = [...doc.querySelectorAll(".aone-android-section > .aone-settings-sidenav button")];
-      const index = buttons.indexOf(sidebarButton);
+      const section = sidebarButton.getAttribute("data-settings-section");
       // Memories and Voice are separate routes, not detail sections inside Settings.
-      if (index === 5 || index === 6) {
+      if (section === "memories" || section === "voice") {
         fromSettings = true;
         win.history.pushState({ aone: "page" }, "");
         return;
