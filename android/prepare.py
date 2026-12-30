@@ -39,7 +39,7 @@ def configure_android_cargo(cargo_path: pathlib.Path) -> None:
     if removed_shortcut > 1:
         raise RuntimeError("Duplicate global-shortcut dependencies were found")
 
-    if "aone-core = { path = "../../rust/aone-core" }" not in source:
+    if 'aone-core = { path = "../../rust/aone-core" }' not in source:
         app_dependency = 'aone-app = { path = "../../rust/aone_app" }'
         if source.count(app_dependency) != 1:
             raise RuntimeError("Could not locate the aone-app dependency to add Android Keystore support")
@@ -54,103 +54,12 @@ def configure_android_cargo(cargo_path: pathlib.Path) -> None:
             raise RuntimeError("The Android Keystore dependency anchor is ambiguous")
         source = source.replace(marker, marker + '\njni = "0.21"', 1)
 
-    final_tauri_dependency = re.search(r'(?m)^tauri\\s*=\\s*\\{[^\\n]*\\}
-    cargo_path.write_text(source, encoding="utf-8")
-
-
-def configure_android_capabilities(capability_path: pathlib.Path) -> None:
-    capability = json.loads(capability_path.read_text(encoding="utf-8"))
-    permissions = capability.get("permissions")
-    if not isinstance(permissions, list):
-        raise RuntimeError("The main-window capability has no permission list")
-    allowed_prefixes = (
-        "allow-aone-host",
-        "core:event:",
-        "clipboard-manager:",
-        "dialog:",
-        "fs:",
-        "notification:",
-    )
-    filtered = [
-        item for item in permissions
-        if isinstance(item, str) and item.startswith(allowed_prefixes)
-    ]
-    required = {
-        "allow-aone-host-dispatch",
-        "core:event:allow-listen",
-        "core:event:allow-unlisten",
-    }
-    missing = required.difference(filtered)
-    if missing:
-        raise RuntimeError("Android IPC capability is missing required permissions: " + ", ".join(sorted(missing)))
-    capability["windows"] = ["main"]
-    capability["permissions"] = filtered
-    capability_path.write_text(json.dumps(capability, indent=2) + "\n", encoding="utf-8")
-
-
-def prepare_android_project(root: pathlib.Path = ROOT, android_dir: pathlib.Path | None = None) -> None:
-    root = root.resolve()
-    android_dir = (android_dir or root / "android").resolve()
-    tauri = root / "ui" / "src-tauri"
-    src = tauri / "src"
-    capabilities = tauri / "capabilities"
-
-    for name in ("lib.rs", "keystore.rs"):
-        origin = android_dir / name
-        if not origin.is_file():
-            raise RuntimeError(f"Android native source is missing: {origin}")
-        shutil.copyfile(origin, src / name)
-
-    (src / "main.rs").write_text(
-        "fn main() {\n    kira_mobile::run();\n}\n",
-        encoding="utf-8",
-    )
-    (tauri / "build.rs").write_text(
-        """fn main() {
-    // Android exposes exactly one command; desktop window APIs are not registered.
-    let attributes = tauri_build::Attributes::new()
-        .app_manifest(tauri_build::AppManifest::new().commands(&["aone_host_dispatch"]));
-    if let Err(error) = tauri_build::try_build(attributes) {
-        eprintln!("tauri build configuration failed: {error:#}");
-        std::process::exit(1);
-    }
-}
-""",
-        encoding="utf-8",
-    )
-
-    configure_android_cargo(tauri / "Cargo.toml")
-    configure_android_capabilities(capabilities / "main-window.json")
-    companion = capabilities / "companion-window.json"
-    if companion.exists():
-        companion.unlink()
-
-    native_script = (android_dir / "native.py").resolve()
-    android_config = {
-        "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-        "identifier": "com.kira.app",
-        "build": {
-            "beforeBuildCommand": f'npm run build && python3 "{native_script}"',
-        },
-        "app": {
-            "windows": [{"label": "main", "title": "AOne"}],
-        },
-        "bundle": {
-            "resources": [],
-            "targets": "all",
-            "android": {"minSdkVersion": 26},
-        },
-    }
-    (tauri / "tauri.android.conf.json").write_text(
-        json.dumps(android_config, indent=2) + "\n",
-        encoding="utf-8",
-    )
-
-
-if __name__ == "__main__":
-    prepare_android_project()
-, source)
-    if "tauri-plugin-global-shortcut" in source or not final_tauri_dependency or "tray-icon" in final_tauri_dependency.group(0):
+    final_tauri_dependency = re.search(r'(?m)^tauri\s*=\s*\{[^\n]*\}$', source)
+    if (
+        "tauri-plugin-global-shortcut" in source
+        or not final_tauri_dependency
+        or "tray-icon" in final_tauri_dependency.group(0)
+    ):
         raise RuntimeError("Android Cargo configuration still includes a desktop-only feature")
     cargo_path.write_text(source, encoding="utf-8")
 
@@ -179,13 +88,19 @@ def configure_android_capabilities(capability_path: pathlib.Path) -> None:
     }
     missing = required.difference(filtered)
     if missing:
-        raise RuntimeError("Android IPC capability is missing required permissions: " + ", ".join(sorted(missing)))
+        raise RuntimeError(
+            "Android IPC capability is missing required permissions: "
+            + ", ".join(sorted(missing))
+        )
     capability["windows"] = ["main"]
     capability["permissions"] = filtered
     capability_path.write_text(json.dumps(capability, indent=2) + "\n", encoding="utf-8")
 
 
-def prepare_android_project(root: pathlib.Path = ROOT, android_dir: pathlib.Path | None = None) -> None:
+def prepare_android_project(
+    root: pathlib.Path = ROOT,
+    android_dir: pathlib.Path | None = None,
+) -> None:
     root = root.resolve()
     android_dir = (android_dir or root / "android").resolve()
     tauri = root / "ui" / "src-tauri"
