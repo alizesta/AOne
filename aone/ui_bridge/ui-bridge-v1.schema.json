@@ -1800,7 +1800,7 @@
             "null"
           ],
           "minimum": 0,
-          "maximum": 1000
+          "maximum": 9005
         },
         "owner_allowed": {
           "type": "boolean"
