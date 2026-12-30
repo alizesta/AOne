@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 90
     env:
       ANDROID_BUILD_NUMBER: ${{ github.run_number }}
-      ANDROID_BUILD_TOOLS_VERSION: "35.0.0"
+      ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
       AVAN_RELEASE_KEYSTORE_BASE64: ${{ secrets.AVAN_RELEASE_KEYSTORE_BASE64 }}
       AVAN_RELEASE_STORE_PASSWORD: ${{ secrets.AVAN_RELEASE_STORE_PASSWORD }}
       AVAN_RELEASE_KEY_PASSWORD: ${{ secrets.AVAN_RELEASE_KEY_PASSWORD }}
@@ -69,7 +69,7 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" "ndk;27.0.12077973"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-37" "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" "ndk;27.0.12077973"
           echo "NDK_HOME=$SDK_ROOT/ndk/27.0.12077973" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.0.12077973" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS_VERSION}" >> "$GITHUB_PATH"
