@@ -482,17 +482,17 @@ pub(super) fn sync_settings_directory(parent: &Path) -> Result<(), SettingsError
     {
         let directory = match fs::File::open(parent) {
             Ok(directory) => directory,
-            Err(error) => {
+            Err(_error) => {
                 #[cfg(target_os = "android")]
-                if android_directory_sync_is_unsupported(&error) {
+                if android_directory_sync_is_unsupported(&_error) {
                     return Ok(());
                 }
                 return Err(SettingsError::Persistence);
             }
         };
-        if let Err(error) = directory.sync_all() {
+        if let Err(_error) = directory.sync_all() {
             #[cfg(target_os = "android")]
-            if android_directory_sync_is_unsupported(&error) {
+            if android_directory_sync_is_unsupported(&_error) {
                 return Ok(());
             }
             return Err(SettingsError::Persistence);
@@ -540,7 +540,9 @@ pub(super) fn write_backup_synced(
     settings_path: &Path,
     bytes: &[u8],
 ) -> Result<(), SettingsError> {
-    write_backup_synced_with_linker(path, settings_path, bytes, fs::hard_link)
+    write_backup_synced_with_linker(path, settings_path, bytes, |source, destination| {
+        fs::hard_link(source, destination)
+    })
 }
 
 fn write_backup_synced_with_linker(
