@@ -1209,10 +1209,11 @@ export default function ChatWorkspace({ locale = "fa" }) {
     if (liveBusy) return;
     setLiveBusy(true);
     const id = activeCharacterRef.current;
+    const androidVision = /** @type {any} */ (window).aoneAndroidVision;
     try {
       if (liveActive) {
         if (eyeEnabled) {
-          if (IS_ANDROID) window.aoneAndroidVision?.stop();
+          if (IS_ANDROID) androidVision?.stop();
           try { await call("vision.stop_live", {}, id); } catch { /* Vision may already be stopped. */ }
           if (IS_ANDROID) {
             try { await call("vision.set_eye_enabled", { enabled: false, user_confirmed: true }, id); }
@@ -1236,7 +1237,7 @@ export default function ChatWorkspace({ locale = "fa" }) {
 
   const toggleAndroidEye = async () => {
     if (liveBusy) return;
-    const androidVision = window.aoneAndroidVision;
+    const androidVision = /** @type {any} */ (window).aoneAndroidVision;
     if (!androidVision?.available) {
       failStatus(new Error(fa
         ? "پل دوربین Android در این نسخه در دسترس نیست."
