@@ -1,7 +1,29 @@
+import { createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { listenLiveReplies } from "../components/live-island.js";
 import { isGeminiLiveReady } from "../chat/live-status.js";
+import { MoodCard } from "../chat/MoodCard.jsx";
 import { call } from "../bridge/call.js";
 import { installAndroidShell } from "./android-shell.js";
+
+// AOne's mood bar sits where the greeting used to be.
+function installMoodBar() {
+  const holder = document.createElement("div");
+  holder.className = "aone-android-mood";
+  const view = createRoot(holder);
+  let fa = null;
+  const sync = () => {
+    const next = document.documentElement.lang === "fa";
+    if (next !== fa) {
+      fa = next;
+      view.render(createElement(MoodCard, { fa, call, characterId: "kira", busy: false }));
+    }
+    const header = document.querySelector(".aone-chat-header");
+    if (header && header.previousElementSibling !== holder) header.before(holder);
+  };
+  new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });
+  sync();
+}
 
 // The theme button shows only its icon: the first character of its label.
 function installThemeIcon() {
@@ -62,13 +84,34 @@ function installPlusMenu() {
   }, true);
 }
 
+// Chat is the first tab, so one more swipe to the right opens the chat list.
+function installChatSwipe() {
+  /** @type {{ x: number, y: number } | null} */
+  let start = null;
+  document.addEventListener("touchstart", event => {
+    const target = /** @type {Element} */ (event.target);
+    const ok = event.touches.length === 1 && target.closest?.(".aone-chat-workspace")
+      && !target.closest("input, textarea, select, pre, table");
+    start = ok ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+  }, { passive: true });
+  document.addEventListener("touchend", event => {
+    if (!start) return;
+    const dx = event.changedTouches[0].clientX - start.x;
+    const dy = event.changedTouches[0].clientY - start.y;
+    start = null;
+    if (dx > 60 && dx > 2 * Math.abs(dy)) document.documentElement.classList.add("aone-drawer");
+  }, { passive: true });
+}
+
 // Android only: tells the native shell when Live is on and what was answered, for the background
 // service and the floating island. Does nothing where window.KiraAndroid is absent.
 export function installAndroidLive() {
   if (!/Android/i.test(navigator.userAgent)) return;
   installAndroidShell();
+  installMoodBar();
   installThemeIcon();
   installPlusMenu();
+  installChatSwipe();
   const native = () => /** @type {any} */ (window).KiraAndroid;
   let live = false;
   listenLiveReplies(text => native()?.reply(String(text)));

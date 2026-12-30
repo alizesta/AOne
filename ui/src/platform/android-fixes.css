@@ -11,7 +11,7 @@ html.aone-android.aone-ime:not(.aone-drawer) .aone-app .layout.aone-ref-layout{g
 html.aone-android.aone-ime:not(.aone-drawer) .aone-app .layout>.aone-side{display:none!important}
 /* Mood bar where the greeting was; small Ready, search and filter at the top right. */
 html.aone-android.aone-android .aone-app .aone-chat-card{position:relative}
-/* Keep the current AOne chat header; the retired Android MoodCard is not injected. */
+html.aone-android.aone-android .aone-app .aone-chat-header{display:none!important}
 html.aone-android .aone-android-mood{flex:0 0 auto;min-width:0;margin:0 150px 6px 0}
 html.aone-android .aone-android-mood .aone-mood-card{margin:0;padding:4px 10px;border-radius:16px}
 html.aone-android .aone-android-mood canvas{display:block;width:100%;height:24px!important}

@@ -1,79 +1,123 @@
 import "../android.css";
 
-// Phone-only behaviour: top-left chat list, swipes between tabs and the language control.
-// The theme button belongs to android-fixes.js.
-export function installAndroidShell() {
-  const root = document.documentElement;
+// Android-only shell: the bottom navigation owns Chat, Library, Settings, Theme and Chats.
+export function installAndroidShell(doc = document) {
+  const root = doc.documentElement;
   root.classList.add("aone-android");
   /** @returns {HTMLElement[]} */
-  const all = selector => /** @type {HTMLElement[]} */ ([...document.querySelectorAll(selector)]);
-  const prefButton = text => all(".aone-ui-prefs button").find(b => b.textContent?.trim() === text);
+  const all = selector => /** @type {HTMLElement[]} */ ([...doc.querySelectorAll(selector)]);
+  const prefButton = text => all(".aone-ui-prefs button").find(button => button.textContent?.trim() === text);
 
-  const menu = document.createElement("button");
-  menu.type = "button";
-  menu.className = "aone-android-menu";
-  menu.textContent = "☰";
-  menu.setAttribute("aria-label", "Chats");
-  menu.addEventListener("click", () => root.classList.toggle("aone-drawer"));
-  document.body.append(menu);
-
-  const language = document.createElement("label");
+  const language = doc.createElement("label");
   language.className = "aone-setting-row aone-android-language";
-  const name = document.createElement("span");
-  const select = document.createElement("select");
+  const name = doc.createElement("span");
+  const select = doc.createElement("select");
   select.append(new Option("فارسی", "fa"), new Option("English", "en"));
   language.append(name, select);
-  // The hidden language bar stays the owner of the change.
   select.addEventListener("change", () => prefButton(select.value === "fa" ? "فارسی" : "English")?.click());
 
   let scaleReset = false;
   const sync = () => {
-    menu.hidden = !document.querySelector(".aone-chat-workspace");
-    // Text size was removed on the phone: return an older choice to 100%.
+    if (!doc.querySelector(".aone-side")) return;
+    // Text scaling is removed on Android; normalize migrated values once.
     const full = prefButton("100%");
     if (full && !scaleReset) { scaleReset = true; full.click(); }
     const panel = all(".aone-settings__panel").find(node =>
       ["Appearance", "ظاهر"].includes(node.querySelector("h2")?.textContent ?? ""));
     if (!panel) { language.remove(); return; }
-    if (!panel.contains(language)) panel.querySelector(".aone-settings__list")?.before(language);
+    const list = panel.querySelector(".aone-settings__list");
+    if (list && !panel.contains(language)) list.before(language);
     const title = root.lang === "fa" ? "زبان" : "Language";
     if (name.textContent !== title) name.textContent = title;
     if (select.value !== root.lang) select.value = root.lang;
   };
-  new MutationObserver(sync).observe(document.body, { childList: true, subtree: true, characterData: true });
+  const observer = new MutationObserver(sync);
+  observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
+  observer.observe(root, { attributes: true, attributeFilter: ["lang"] });
   sync();
 
+  // Android may resize either the layout viewport or only the visual viewport for IME.
+  // Pin the app grid to the actually visible area so the composer and bottom tabs remain reachable.
+  const view = doc.defaultView;
+  const visual = view?.visualViewport;
+  const updateVisibleViewport = () => {
+    const fallback = Number(view?.innerHeight || 0);
+    const measured = Number(visual?.height || fallback);
+    const height = Math.round(Math.max(240, Math.min(fallback || measured, measured)));
+    if (height > 0) root.style.setProperty("--aone-android-visible-height", height + "px");
+    root.classList.toggle("aone-keyboard-open", fallback > 0 && measured < fallback - 80);
+  };
+  updateVisibleViewport();
+  view?.addEventListener("resize", updateVisibleViewport, { passive: true });
+  visual?.addEventListener("resize", updateVisibleViewport, { passive: true });
+  visual?.addEventListener("scroll", updateVisibleViewport, { passive: true });
+
   let start = null;
-  document.addEventListener("touchstart", event => {
-    const target = /** @type {Element} */ (event.target);
-    const busy = target.closest?.("input, textarea, select, pre, table, [role=tablist], [role=dialog], .aone-glass-slider");
-    start = event.touches.length === 1 && !busy ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+  const blocked = [
+    "input", "textarea", "select", "button", "a", "pre", "table",
+    "[role=tablist]", "[role=dialog]", "[role=button]", ".aone-glass-slider",
+    ".aone-composer", ".aone-conversation-list",
+    ".aone-settings__panel", ".aone-domain-panel", ".aone-emoji"
+  ].join(",");
+  doc.addEventListener("touchstart", event => {
+    const target = /** @type {Element | null} */ (event.target);
+    const touch = event.touches?.length === 1 ? event.touches[0] : null;
+    const settingsTabs = Boolean(target?.closest(".aone-settings > .aone-glass-tabs"));
+    const inChatHistory = Boolean(target?.closest(".aone-message-viewport"));
+    const blockedTarget = target?.closest(blocked);
+    const allowed = !blockedTarget || settingsTabs;
+    const historyEdge = !inChatHistory
+      || (touch && touch.clientX < doc.defaultView.innerWidth * 0.18);
+    start = touch && allowed && historyEdge
+      ? { x: touch.clientX, y: touch.clientY, fromHistory: inChatHistory }
+      : null;
   }, { passive: true });
-  document.addEventListener("touchend", event => {
+
+  const finishSwipe = event => {
     if (!start) return;
-    const from = start.x;
-    const dx = event.changedTouches[0].clientX - from;
-    const dy = event.changedTouches[0].clientY - start.y;
+    const origin = start;
+    const touch = event.changedTouches?.[0];
+    const from = origin.x;
+    const dx = (touch?.clientX ?? from) - from;
+    const dy = (touch?.clientY ?? origin.y) - origin.y;
     start = null;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    if (!touch || Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+
+    // Inside chat history, only an intentional left-edge gesture may open the Chats drawer.
+    if (origin.fromHistory) {
+      if (dx > 0 && from < doc.defaultView.innerWidth * 0.18
+          && doc.querySelector(".aone-chat-workspace")) {
+        root.classList.add("aone-drawer");
+      }
+      return;
+    }
+
     if (root.classList.contains("aone-drawer")) {
       if (dx < 0) root.classList.remove("aone-drawer");
       return;
     }
-    // A right swipe from the left part of the chat opens the chat list.
-    if (dx > 0 && from < window.innerWidth * 0.2 && !menu.hidden) { root.classList.add("aone-drawer"); return; }
+    // A deliberate right swipe from the left screen edge opens the Chats drawer.
+    if (dx > 0 && from < doc.defaultView.innerWidth * 0.18 && doc.querySelector(".aone-chat-workspace")) {
+      root.classList.add("aone-drawer");
+      return;
+    }
     const step = dx < 0 ? 1 : -1;
-    const settings = document.querySelector(".aone-settings");
+    const settings = doc.querySelector(".aone-settings");
     if (settings) {
-      const sections = all(".aone-settings > .aone-glass-tabs button").filter(b => b.offsetParent);
-      const index = sections.findIndex(b => b.getAttribute("aria-selected") === "true");
+      const sections = all(".aone-settings > .aone-glass-tabs button").filter(button => button.offsetParent);
+      const index = sections.findIndex(button => button.getAttribute("aria-selected") === "true");
       const next = sections[index + (settings.getAttribute("dir") === "rtl" ? -step : step)];
       if (next) { next.click(); next.scrollIntoView({ block: "nearest", inline: "nearest" }); return; }
     }
-    // Visual order of the bottom bar: Library, Chat, Settings.
-    const [chat, library, prefs] = all(".aone-side > button:not(.aone-theme-toggle, .aone-mobile-chats)");
-    const tabs = [library, chat, prefs];
-    const current = tabs.findIndex(b => b?.classList.contains("selected"));
+    const [chat, library, settingsPage] = all(".aone-side > button:not(.aone-theme-toggle, .aone-mobile-chats)");
+    const tabs = [chat, library, settingsPage];
+    const current = tabs.findIndex(button => button?.classList.contains("selected"));
     if (current >= 0) tabs[current + step]?.click();
-  }, { passive: true });
+  };
+  doc.addEventListener("touchend", finishSwipe, { passive: true });
+  doc.addEventListener("touchcancel", () => { start = null; }, { passive: true });
+  doc.addEventListener("click", event => {
+    const target = /** @type {Element | null} */ (event.target);
+    if (target?.closest(".aone-conversation-select, .aone-rail-heading button")) root.classList.remove("aone-drawer");
+  });
 }
