@@ -119,10 +119,14 @@ export function installEffortPicker(call, doc = document) {
     const composer = doc.querySelector(".aone-chat-main .aone-composer");
     if (!composer) return;
     const android = /Android/i.test(doc.defaultView?.navigator?.userAgent || "");
+    const alreadyMounted = android
+      ? row.parentElement === composer
+      : composer.nextElementSibling === row;
+    if (alreadyMounted) return;
     if (android) {
       // Keep Android's model and effort controls inside the same compact composer grid.
-      if (row.parentElement !== composer) composer.append(row);
-    } else if (composer.nextElementSibling !== row) {
+      composer.append(row);
+    } else {
       // Preserve the existing desktop placement beneath the composer.
       composer.after(row);
     }
