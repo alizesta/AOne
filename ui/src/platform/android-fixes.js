@@ -86,7 +86,7 @@ export function installAndroidFixes(doc = document) {
   doc.addEventListener("click", event => {
     const target = /** @type {Element} */ (event.target);
     if (!event.isTrusted) return;
-    if (target.closest?.(".aone-side > button")) closeSection();
+    if (target.closest?.(".aone-side > button")) { closeSection(); fromSettings = false; }
 
     const sidebarButton = target.closest?.(".aone-android-section > .aone-settings-sidenav button");
     if (sidebarButton) {
@@ -98,6 +98,7 @@ export function installAndroidFixes(doc = document) {
         win.history.pushState({ aone: "page" }, "");
         return;
       }
+      fromSettings = false;
       root.classList.add("aone-settings-detail");
       win.history.pushState({ aone: "section" }, "");
       one(".aone-settings-wrap")?.scrollTo(0, 0);
