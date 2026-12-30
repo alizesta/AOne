@@ -22,8 +22,8 @@ class TauriFsGradleCompatibilityTests(unittest.TestCase):
             cargo_home = pathlib.Path(directory)
             path = self.make_cache(
                 cargo_home,
-                'android {\\n    defaultConfig {\\n        minSdk = 24\\n'
-                '        targetSdk = 34\\n    }\\n}\\n',
+                'android {\n    defaultConfig {\n        minSdk = 24\n'
+                '        targetSdk = 34\n    }\n}\n',
             )
             returned = patch_tauri_fs_android_gradle(cargo_home)
             once = path.read_text(encoding="utf-8")
@@ -44,7 +44,7 @@ class TauriFsGradleCompatibilityTests(unittest.TestCase):
             cargo_home = pathlib.Path(directory)
             self.make_cache(
                 cargo_home,
-                "android { defaultConfig { targetSdk = 35 } }\\n",
+                "android { defaultConfig { targetSdk = 35 } }\n",
             )
             with self.assertRaisesRegex(RuntimeError, "Unexpected tauri-plugin-fs"):
                 patch_tauri_fs_android_gradle(cargo_home)
