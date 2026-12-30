@@ -80,6 +80,9 @@ impl VisionRuntimeGuidance {
             "vision": {
                 "worker_running": vision.running,
                 "frames_sent_this_run": vision.frames_sent,
+                "frames_queued_this_run": vision.frames_queued,
+                "frames_replaced_this_run": vision.frames_replaced,
+                "frames_failed_this_run": vision.frames_failed,
                 "last_frame_sent_unix_ms": vision.last_frame_sent_unix_ms,
                 "last_frame_age_ms": last_frame_age_ms,
                 "expected_frame_interval_ms": vision.expected_frame_interval_ms,
@@ -177,10 +180,12 @@ impl ToolFactory for VisionRuntimeGuidance {
                 "that Vision or a real-time channel is absent or unsupported when this runtime reports it ",
                 "enabled or running. State 'active' only when the snapshot state is 'active': Eye Mode is ",
                 "enabled, capture is available, Gemini Live Voice is ready, the Vision worker is running, ",
-                "and at least one frame has been accepted by the Live transport in this run within two times ",
-                "the reported expected_frame_interval_ms. A 'stalled' state means the last accepted frame ",
-                "is older than that freshness budget; never call a stalled stream active. ",
-                "'starting_no_frame_yet' means the worker has started but no frame has yet been accepted. ",
+                "and a frame was written to the current Live connection within two times the reported ",
+                "expected_frame_interval_ms. 'Sent' counts mean written to that connection; Gemini returns ",
+                "no receipt for video, so never claim the model confirmed receiving a frame. A 'stalled' ",
+                "state means no frame reached the current connection within that budget; never call a ",
+                "stalled stream active. 'starting_no_frame_yet' means the worker has started but no frame ",
+                "has been sent yet. ",
                 "Report disabled, unavailable, waiting, not-started, and error states distinctly; if a ",
                 "source is unknown, say its status could not be read instead of guessing. For a question ",
                 "about what is visible now, call desktop_live_frame exactly once when this snapshot is active; ",
@@ -240,8 +245,9 @@ fn classify_state(
     if vision.frames_sent == 0 {
         return "starting_no_frame_yet";
     }
+    // Sent earlier in this run, but nothing has reached the connection that replaced that one.
     let Some(last_frame_sent) = vision.last_frame_sent_unix_ms else {
-        return "status_unknown";
+        return "stalled";
     };
     let expected_interval = vision.expected_frame_interval_ms;
     if expected_interval == 0 {
@@ -293,6 +299,9 @@ mod tests {
             last_error: None,
             frames_sent: 3,
             last_frame_sent_unix_ms: Some(1_800_000_000_000),
+            frames_queued: 3,
+            frames_replaced: 0,
+            frames_failed: 0,
             expected_frame_interval_ms: 10_000,
         }
     }
@@ -313,7 +322,7 @@ mod tests {
     }
 
     #[test]
-    fn only_reports_active_after_live_transport_accepts_a_frame() {
+    fn only_reports_active_after_a_frame_reached_the_live_connection() {
         assert_eq!(
             classify_state(Some(true), true, Some(&live_voice()), &active_vision(), 1_800_000_000_500),
             "active"
@@ -324,6 +333,12 @@ mod tests {
         assert_eq!(
             classify_state(Some(true), true, Some(&live_voice()), &starting, 1_800_000_000_500),
             "starting_no_frame_yet"
+        );
+        let mut reconnected = active_vision();
+        reconnected.last_frame_sent_unix_ms = None;
+        assert_eq!(
+            classify_state(Some(true), true, Some(&live_voice()), &reconnected, 1_800_000_000_500),
+            "stalled"
         );
     }
 
