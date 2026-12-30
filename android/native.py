@@ -1,4 +1,4 @@
-"""Patch the generated Tauri Android project with Kira's native runtime pieces."""
+"""Patch the generated Tauri Android project with AOne's native runtime pieces."""
 import os
 import pathlib
 import re
@@ -20,8 +20,15 @@ queries = root.find("queries")
 if queries is None:
     queries = ET.Element("queries")
     root.insert(0, queries)
-intent = ET.SubElement(queries, "intent")
-ET.SubElement(intent, "action", {android + "name": "android.speech.RecognitionService"})
+speech_action = "android.speech.RecognitionService"
+has_speech_query = any(
+    action.get(android + "name") == speech_action
+    for intent in queries.findall("intent")
+    for action in intent.findall("action")
+)
+if not has_speech_query:
+    intent = ET.SubElement(queries, "intent")
+    ET.SubElement(intent, "action", {android + "name": speech_action})
 application = root.find("application")
 if application is None:
     raise RuntimeError("AndroidManifest.xml has no application element")
@@ -67,7 +74,10 @@ if len(activities) != 1:
 activities[0].set(android + "windowSoftInputMode", "adjustResize")
 tree.write(manifest, encoding="utf-8", xml_declaration=True)
 
-activity = next(main.rglob("MainActivity.kt"))
+activities = list(main.rglob("MainActivity.kt"))
+if len(activities) != 1:
+    raise RuntimeError(f"Expected one generated MainActivity.kt, found {len(activities)}")
+activity = activities[0]
 source = activity.read_text(encoding="utf-8")
 if "KiraActivity()" not in source:
     source, count = re.subn(r"\bTauriActivity\(\)", "KiraActivity()", source, count=1)
@@ -129,15 +139,16 @@ gradle_source = version_pattern.sub(
     gradle_source,
     count=1,
 )
-# The native library was stored uncompressed and was 29 of the APK's 33 MB.
-gradle_source, count = re.subn(
-    r"(?m)^android[ \t]*\{[ \t]*$",
-    lambda match: match.group(0) + "\n    packaging { jniLibs { useLegacyPackaging = true } }",
-    gradle_source,
-    count=1,
-)
-if count != 1:
-    raise RuntimeError("Android Gradle app module has no android block")
+# Keep native libraries compressed in the APK; do not duplicate this block on reruns.
+if "useLegacyPackaging = true" not in gradle_source:
+    gradle_source, count = re.subn(
+        r"(?m)^android[ \t]*\{[ \t]*$",
+        lambda match: match.group(0) + "\n    packaging { jniLibs { useLegacyPackaging = true } }",
+        gradle_source,
+        count=1,
+    )
+    if count != 1:
+        raise RuntimeError("Android Gradle app module has no android block")
 gradle_path.write_text(gradle_source, encoding="utf-8")
 print(f"[Android] Generated Gradle versionCode={version_code}")
 
