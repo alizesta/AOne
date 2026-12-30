@@ -143,7 +143,7 @@
   html.aone-android .aone-app .aone-settings-sidenav__eyebrow {
     display: block;
     margin: 0 0 3px;
-    color: light-dark(#6d5a2c, #d56b89);
+    color: #d56b89;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .22em;
@@ -172,10 +172,10 @@
     width: 46px;
     height: 46px;
     place-items: center;
-    border: 1px solid light-dark(rgba(152, 129, 71, .32), rgba(213, 107, 137, .24));
+    border: 1px solid rgba(213, 107, 137, .24);
     border-radius: 50%;
-    color: light-dark(#7a6535, #e58aa4);
-    background: linear-gradient(145deg, light-dark(rgba(152, 129, 71, .18), rgba(194, 46, 83, .16)), rgba(255, 255, 255, .025));
+    color: #e58aa4;
+    background: linear-gradient(145deg, rgba(194, 46, 83, .16), rgba(255, 255, 255, .025));
     box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
   }
 
@@ -243,12 +243,12 @@
   }
 
   html.aone-android .aone-app .aone-settings-sidenav__group button[aria-current="page"] {
-    color: light-dark(#594b2a, #fff5f7);
-    background: light-dark(rgba(152,129,71,.14), rgba(194,46,83,.12)) !important;
+    color: light-dark(#8a3853, #fff5f7);
+    background: light-dark(rgba(194,46,83,.09), rgba(194,46,83,.12)) !important;
   }
 
   html.aone-android .aone-app .aone-settings-sidenav__group button:active {
-    background: light-dark(rgba(152,129,71,.2), rgba(194,46,83,.18)) !important;
+    background: light-dark(rgba(194,46,83,.14), rgba(194,46,83,.18)) !important;
   }
 
   html.aone-android .aone-app .aone-settings-sidenav__group button span {
@@ -274,7 +274,7 @@
   }
 
   html.aone-android .aone-app .aone-settings-sidenav__group button[aria-current="page"] .aone-settings-sidenav__icon {
-    color: light-dark(#7a6535, #e98ca6);
+    color: light-dark(#b74769, #e98ca6);
   }
 }
 
@@ -308,11 +308,11 @@
   }
 
   html.aone-android .aone-app .aone-settings-sidenav.is-inline .aone-settings-sidenav__group button[aria-current="page"] {
-    color: light-dark(#594b2a, #fff5f7) !important;
+    color: light-dark(#8a3853, #fff5f7) !important;
   }
 
   html.aone-android .aone-app .aone-settings-sidenav.is-inline .aone-settings-sidenav__group button[aria-current="page"] .aone-settings-sidenav__icon {
-    color: light-dark(#7a6535, #e98ca6) !important;
+    color: light-dark(#b74769, #e98ca6) !important;
   }
 }
 
