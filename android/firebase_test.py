@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import json
+import pathlib
+import tempfile
+import unittest
+
+from firebase import FIREBASE_DEPENDENCIES, configure_firebase
+
+
+GRADLE = """plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.kira.app"
+    defaultConfig {
+        applicationId = "com.kira.app"
+        minSdk = 26
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.15.0")
+}
+"""
+
+
+def firebase_config(package_name: str = "com.kira.app") -> dict:
+    return {
+        "project_info": {
+            "project_number": "923525907829",
+            "project_id": "kira-4b72f",
+            "storage_bucket": "kira-4b72f.firebasestorage.app",
+        },
+        "client": [{
+            "client_info": {
+                "mobilesdk_app_id": "1:923525907829:android:example",
+                "android_client_info": {"package_name": package_name},
+            },
+            "api_key": [{"current_key": "AIzaExamplePublicFirebaseKey"}],
+            "oauth_client": [{
+                "client_id": "923525907829-example.apps.googleusercontent.com",
+                "client_type": 3,
+            }],
+        }],
+    }
+
+
+class FirebaseAndroidConfigTests(unittest.TestCase):
+    def test_adds_firebase_and_google_identity_dependencies_idempotently(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app_dir = pathlib.Path(directory)
+            gradle = app_dir / "build.gradle.kts"
+            config = app_dir / "google-services.json"
+            gradle.write_text(GRADLE, encoding="utf-8")
+            config.write_text(json.dumps(firebase_config()), encoding="utf-8")
+
+            values = configure_firebase(app_dir, config)
+            once = gradle.read_text(encoding="utf-8")
+            second_values = configure_firebase(app_dir, config)
+            twice = gradle.read_text(encoding="utf-8")
+
+        self.assertEqual(once, twice)
+        self.assertEqual(values, second_values)
+        for dependency in FIREBASE_DEPENDENCIES:
+            self.assertEqual(twice.count(dependency), 1)
+        self.assertIn('buildConfigField("String", "FIREBASE_PROJECT_ID", "kira-4b72f")', twice)
+        self.assertIn('buildConfigField("String", "FIREBASE_WEB_CLIENT_ID", "923525907829-example.apps.googleusercontent.com")', twice)
+        self.assertIn("buildFeatures { buildConfig = true }", twice)
+
+    def test_build_without_firebase_config_keeps_empty_safe_defaults(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app_dir = pathlib.Path(directory)
+            gradle = app_dir / "build.gradle.kts"
+            gradle.write_text(GRADLE, encoding="utf-8")
+
+            values = configure_firebase(app_dir, app_dir / "missing.json")
+            result = gradle.read_text(encoding="utf-8")
+
+        self.assertTrue(all(value == "" for value in values.values()))
+        self.assertIn('buildConfigField("String", "FIREBASE_APP_ID", "")', result)
+        self.assertTrue(all(dependency in result for dependency in FIREBASE_DEPENDENCIES))
+
+    def test_rejects_old_firebase_registration_for_different_package(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app_dir = pathlib.Path(directory)
+            (app_dir / "build.gradle.kts").write_text(GRADLE, encoding="utf-8")
+            config = app_dir / "google-services.json"
+            config.write_text(json.dumps(firebase_config("ai.kira.mobile")), encoding="utf-8")
+
+            with self.assertRaisesRegex(RuntimeError, "com.kira.app"):
+                configure_firebase(app_dir, config)
+
+    def test_rejects_malformed_firebase_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app_dir = pathlib.Path(directory)
+            (app_dir / "build.gradle.kts").write_text(GRADLE, encoding="utf-8")
+            config = app_dir / "google-services.json"
+            config.write_text("{", encoding="utf-8")
+
+            with self.assertRaisesRegex(RuntimeError, "valid JSON"):
+                configure_firebase(app_dir, config)
+
+
+if __name__ == "__main__":
+    unittest.main()
