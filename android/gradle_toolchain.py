@@ -2,8 +2,8 @@
 from pathlib import Path
 import re
 
-AGP_VERSION = "9.4.1"
-GRADLE_VERSION = "9.8.1"
+AGP_VERSION = "9.6.0"
+GRADLE_VERSION = "9.9.3"
 KOTLIN_VERSION = "2.5.0"
 
 _PATTERNS = {
