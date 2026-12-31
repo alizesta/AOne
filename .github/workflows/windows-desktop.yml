@@ -55,7 +55,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Validate and compile updater shutdown helper
         shell: pwsh
@@ -99,7 +99,7 @@ jobs:
         run: node scripts/check-architecture-links.mjs
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: "26.15.1"
           cache: npm
@@ -236,7 +236,7 @@ jobs:
 
       - name: Upload formatted desktop sources for review
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: aone-desktop-rustfmt-source
           path: |
@@ -358,7 +358,7 @@ jobs:
 
       - name: Upload BUG-044 Windows crash diagnostics
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: BUG-044-Windows-Bootstrap-Diagnostics
           path: |
@@ -462,7 +462,7 @@ jobs:
           if (-not $bundled) { throw "Installer does not contain aone_voice_asr_host.exe." }
 
       - name: Upload installer
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: AOne-Windows-Installer
           path: AOne-Setup.exe
@@ -471,7 +471,7 @@ jobs:
 
       - name: Upload resolved dependency lockfiles
         if: success()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: aone-windows-lockfiles-${{ github.run_number }}
           path: |
