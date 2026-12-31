@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 90
     env:
       ANDROID_BUILD_NUMBER: ${{ github.run_number }}
+      VITE_ANDROID_BUILD_NUMBER: ${{ github.run_number }}
       ANDROID_BUILD_TOOLS_VERSION: "36.0.0"
       AVAN_RELEASE_KEYSTORE_BASE64: ${{ secrets.AVAN_RELEASE_KEYSTORE_BASE64 }}
       AVAN_RELEASE_STORE_PASSWORD: ${{ secrets.AVAN_RELEASE_STORE_PASSWORD }}
