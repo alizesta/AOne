@@ -64,12 +64,12 @@ jobs:
       - name: Commit verified npm lockfile
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/new-main'
         run: |
-          git fetch origin new-main
-          git rebase origin/new-main
-          if ! git diff --quiet -- ui/package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add ui/package-lock.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ui/package-lock.json
+          if ! git diff --cached --quiet; then
             git commit -m "chore(deps): refresh npm lockfile [skip ci]"
+            git fetch origin new-main
+            git rebase origin/new-main
             git push origin HEAD:new-main
           fi
