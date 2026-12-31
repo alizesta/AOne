@@ -10,6 +10,9 @@ import pathlib
 import re
 
 
+ANDROID_APPLICATION_ID = "com.AOne.app"
+
+
 FIREBASE_DEPENDENCIES = (
     'implementation(platform("com.google.firebase:firebase-bom:35.2.0"))',
     'implementation("com.google.firebase:firebase-auth")',
@@ -98,7 +101,7 @@ def _firebase_values(config_path: pathlib.Path) -> dict[str, str]:
     client = next((
         item for item in clients
         if isinstance(item, dict)
-        and item.get("client_info", {}).get("android_client_info", {}).get("package_name") == "com.kira.app"
+        and item.get("client_info", {}).get("android_client_info", {}).get("package_name") == ANDROID_APPLICATION_ID
     ), None)
     if client is None:
         packages = sorted({
@@ -106,7 +109,7 @@ def _firebase_values(config_path: pathlib.Path) -> dict[str, str]:
             for item in clients if isinstance(item, dict)
         })
         raise RuntimeError(
-            "Firebase config must register the current Avan package com.kira.app; "
+            "Firebase config must register the current AOne package {ANDROID_APPLICATION_ID}; "
             f"found: {', '.join(packages) or 'none'}"
         )
 
