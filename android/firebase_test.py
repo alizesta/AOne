@@ -54,7 +54,7 @@ class FirebaseAndroidConfigTests(unittest.TestCase):
         self.assertIn('implementation("androidx.credentials:credentials:1.6.0")', FIREBASE_DEPENDENCIES)
         self.assertIn('implementation("androidx.credentials:credentials-play-services-auth:1.6.0")', FIREBASE_DEPENDENCIES)
         self.assertIn('implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")', FIREBASE_DEPENDENCIES)
-        self.assertFalse(any('1.3.0' in item or '33.8.0' in item or '1.1.1' in item for item in FIREBASE_DEPENDENCIES))
+        self.assertFalse(any('1.3.0' in item or '33.8.0' in item or '1.1.1' in item or '1.2.0' in item for item in FIREBASE_DEPENDENCIES))
 
     def test_adds_firebase_and_google_identity_dependencies_idempotently(self):
         with tempfile.TemporaryDirectory() as directory:
