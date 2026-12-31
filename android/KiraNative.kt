@@ -1,4 +1,4 @@
-package com.kira.app
+package com.AOne.app
 
 import android.Manifest
 import android.app.Notification
