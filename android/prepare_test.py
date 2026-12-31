@@ -54,6 +54,8 @@ class AndroidPrepareTests(unittest.TestCase):
         self.assertEqual(result["windows"], ["main"])
         self.assertIn("allow-aone-host-dispatch", result["permissions"])
         self.assertIn("core:event:allow-listen", result["permissions"])
+        self.assertIn("core:app:allow-register-listener", result["permissions"])
+        self.assertIn("core:app:allow-remove-listener", result["permissions"])
         self.assertIn("clipboard-manager:allow-read-text", result["permissions"])
         self.assertNotIn("core:window:allow-close", result["permissions"])
         self.assertNotIn("global-shortcut:allow-register", result["permissions"])

@@ -83,10 +83,20 @@ def configure_android_capabilities(capability_path: pathlib.Path) -> None:
         item for item in permissions
         if isinstance(item, str) and item.startswith(allowed_prefixes)
     ]
+    # The Android Back callback is an app event; grant only its listener lifecycle
+    # permissions in the generated Android capability, not in desktop capabilities.
+    for permission in (
+        "core:app:allow-register-listener",
+        "core:app:allow-remove-listener",
+    ):
+        if permission not in filtered:
+            filtered.append(permission)
     required = {
         "allow-aone-host-dispatch",
         "core:event:allow-listen",
         "core:event:allow-unlisten",
+        "core:app:allow-register-listener",
+        "core:app:allow-remove-listener",
     }
     missing = required.difference(filtered)
     if missing:
