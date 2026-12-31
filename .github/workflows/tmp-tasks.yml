@@ -1,0 +1,257 @@
+name: tmp-tasks
+on:
+  push:
+    branches: [new-main]
+    paths: [".github/workflows/tmp-tasks.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: new-main
+      - name: Apply verified changes
+        run: |
+          cat > /tmp/work.py <<'EOF'
+          import pathlib
+
+          def edit(path, old, new, count=1):
+              p = pathlib.Path(path)
+              s = p.read_text()
+              assert s.count(old) == count, (path, old, s.count(old))
+              p.write_text(s.replace(old, new))
+
+          def line_edit(path, prefix, change):
+              p = pathlib.Path(path)
+              lines = p.read_text().split("\n")
+              hits = [i for i, l in enumerate(lines) if l.startswith(prefix)]
+              assert len(hits) == 1, (path, prefix, len(hits))
+              lines[hits[0]] = change(lines[hits[0]])
+              p.write_text("\n".join(lines))
+
+          # 1. Desktop theme and send buttons: same SVG icons and motion as Android.
+          def svg(body):
+              head = "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E"
+              return 'url("data:image/svg+xml,' + head + body.replace("<", "%3C").replace(">", "%3E") + '%3C/svg%3E")'
+
+          sun = svg("<circle cx='12' cy='12' r='4'/><path d='M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19'/>")
+          moon = svg("<path d='M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z'/>")
+          plane = svg("<path d='M21 3L10 14M21 3l-7 18-4-7-7-4z'/>")
+          T = "html:not(.aone-android) .aone-app .aone-theme-toggle"
+          S = "html:not(.aone-android) .aone-app .aone-composer .aone-send-button:not(.is-stop)"
+          css = f"""/* Desktop: animated SVG icons for the theme and send buttons (Android has its own copy). */
+          {T}{{transition:scale .2s,background-color .3s}}
+          {T}:active{{scale:.95}}
+          {T} .aone-icon{{display:inline-block;flex:none;width:20px;height:20px;font-size:0;background:currentColor;-webkit-mask:var(--aone-icon) center/contain no-repeat;mask:var(--aone-icon) center/contain no-repeat}}
+          {T}[data-icon="sun"] .aone-icon{{--aone-icon:{sun};animation:aone-sun .6s cubic-bezier(.34,1.56,.64,1)}}
+          {T}[data-icon="moon"] .aone-icon{{--aone-icon:{moon};animation:aone-moon .6s cubic-bezier(.34,1.56,.64,1)}}
+          {T}:hover .aone-icon{{rotate:20deg;transition:rotate .3s}}
+          {S}{{animation:aone-pop .35s cubic-bezier(.34,1.56,.64,1);transition:scale .2s}}
+          {S}>*{{display:none}}
+          {S}::before{{content:"";display:block;margin:auto;width:19px;height:19px;background:currentColor;-webkit-mask:{plane} center/contain no-repeat;mask:{plane} center/contain no-repeat;transition:translate .25s,scale .25s}}
+          {S}:not(:disabled):hover::before{{translate:2px -2px;scale:1.1}}
+          {S}:not(:disabled):active{{scale:.86}}
+          {S}:not(:disabled):active::before{{translate:5px -5px;scale:.8}}
+          @keyframes aone-pop{{from{{scale:.4;opacity:0}}}}
+          @keyframes aone-sun{{from{{rotate:-120deg;scale:.3;opacity:0}}}}
+          @keyframes aone-moon{{from{{rotate:60deg;translate:0 8px;opacity:0}}}}
+          @media (prefers-reduced-motion:reduce){{{T} .aone-icon,{S}{{animation:none!important}}}}
+          """
+          pathlib.Path("ui/src/button-motion.css").write_text(css)
+          edit("ui/src/main.jsx", 'import "./conversation-rail.css";\n', 'import "./conversation-rail.css";\nimport "./button-motion.css";\n')
+          edit("ui/src/theme-picker.js", "if (text.textContent !== label) text.textContent = label;\n",
+               'if (text.textContent !== label) text.textContent = label;\n    const mode = isDark() ? "sun" : "moon";\n    if (toggle.dataset.icon !== mode) toggle.dataset.icon = mode;\n')
+
+          # 2. BUG-126: one testable place for the thinking control, plus the matrix and bound tests.
+          G = "rust/aone_providers/src/gemini.rs"
+          edit(G, """        let thinking = picked_thinking_config(&model)
+                      .or_else(|| {
+                          (q.minimal_thinking || route.minimal_thinking)
+                              .then(|| minimal_thinking_config(&model))
+                              .flatten()
+                      })
+                      .or_else(|| default_thinking_config(&model));
+                  if let Some(thinking_config) = thinking {
+          """, """        let thinking =
+                      request_thinking_config(&model, q.minimal_thinking || route.minimal_thinking);
+                  if let Some(thinking_config) = thinking {
+          """)
+          edit(G, "/// Choose a thinking control supported by the selected Gemini model generation.\n", """/// The one thinking control of a request: the chat-box pick, then the minimal switch, then AOne's default.
+          fn request_thinking_config(model: &str, minimal: bool) -> Option<Value> {
+              picked_thinking_config(model)
+                  .or_else(|| minimal.then(|| minimal_thinking_config(model)).flatten())
+                  .or_else(|| default_thinking_config(model))
+          }
+
+          /// Choose a thinking control supported by the selected Gemini model generation.
+          """)
+          edit(G, """        set_picked_thinking(None);
+                  assert_eq!(level_config("gemini-2.5-flash", "LOW"), json!({"thinkingBudget": 1024}));
+          """, """        // Manual route (the picked model) and failover (any other model) x Default and five levels.
+                  let low = Some(json!({"thinkingLevel": "LOW"}));
+                  let levels = ["MINIMAL", "LOW", "MEDIUM", "HIGH", "XHIGH"];
+                  for level in std::iter::once(None).chain(levels.map(Some)) {
+                      set_picked_thinking(level.map(|level| ("gemini-4-neon".to_owned(), level)));
+                      let manual = level.map(|level| json!({"thinkingLevel": level}));
+                      assert_eq!(request_thinking_config("gemini-4-neon", false), manual);
+                      assert_eq!(request_thinking_config("gemini-3.8-flash", false), low);
+                      assert_eq!(request_thinking_config("unknown-model", false), None);
+                      assert_eq!(request_thinking_config("unknown-model", true), None);
+                  }
+                  set_picked_thinking(None);
+                  assert_eq!(level_config("gemini-2.5-flash", "LOW"), json!({"thinkingBudget": 1024}));
+          """)
+          pathlib.Path("ui/src/chat/effort-priority.test.js").write_text('''import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          import test from "node:test";
+          import { effortLevels, pickModel } from "./effort-picker.js";
+
+          const schema = JSON.parse(readFileSync(new URL("../../../aone/ui_bridge/ui-bridge-v1.schema.json", import.meta.url), "utf8"));
+          const bound = schema["x-aone-commands"]["providers.set_model_pref"].properties.priority;
+
+          test("every effort pick is a priority the bridge accepts", async () => {
+            const id = "gemini-helium";
+            const view = { projects: [{ project: "p", models: [{ id, tier: "free" }] }] };
+            for (const level of ["", ...effortLevels(id)]) {
+              const sent = [];
+              await pickModel(async (command, payload) => {
+                if (command === "providers.set_model_pref") sent.push(payload.priority);
+                return view;
+              }, id, level);
+              assert.equal(sent.length, 1);
+              assert.ok(sent[0] >= bound.minimum && sent[0] <= bound.maximum, `${level || "default"}: ${sent[0]}`);
+            }
+          });
+          ''')
+
+          # 3. BUG-120: record stage, message id and cause of Memory failures (never the text).
+          M = "rust/aone_app/src/memory_emotion.rs"
+          edit(M, "impl fmt::Display for MemoryEmotionError {\n", """impl MemoryEmotionError {
+              /// The error kind alone. Safe to log: the error text may quote stored content.
+              pub fn kind(&self) -> &'static str {
+                  match self {
+                      Self::InvalidConfiguration => "invalid_configuration",
+                      Self::InvalidInput => "invalid_input",
+                      Self::WorkerQueueFull => "queue_full",
+                      Self::WorkerTimedOut => "worker_timeout",
+                      Self::DuplicateCharacter => "duplicate_character",
+                      Self::UnsupportedCharacter => "unsupported_character",
+                      Self::UnknownCharacter => "unknown_character",
+                      Self::NotReady => "not_ready",
+                      Self::AlreadyReady => "already_ready",
+                      Self::LockPoisoned => "lock_poisoned",
+                      Self::Emotion(_) => "emotion",
+                      Self::Memory(_) => "memory",
+                      Self::Persistence(_) => "persistence",
+                  }
+              }
+          }
+
+          pub(crate) fn record_memory_failure(stage: &str, message_id: &str, error: &MemoryEmotionError) {
+              crate::telemetry_runtime::record(aone_core::telemetry::RuntimeEvent {
+                  component: "memory".to_owned(),
+                  operation: "memory_failure".to_owned(),
+                  status: "failed".to_owned(),
+                  duration_ms: None,
+                  trace_id: None,
+                  details: vec![
+                      ("stage".to_owned(), stage.to_owned()),
+                      ("message_id".to_owned(), message_id.to_owned()),
+                      ("cause".to_owned(), error.kind().to_owned()),
+                  ],
+              });
+          }
+
+          impl fmt::Display for MemoryEmotionError {
+          """)
+          O = "rust/aone_app/src/memory_emotion/observation.rs"
+          edit(O, """        error: &MemoryEmotionError,
+              ) {
+                  let diagnostic = format!(
+                      "chat observation {} for {} was not queued: {}",""", """        error: &MemoryEmotionError,
+              ) {
+                  let stage = match message_id {
+                      "summary" => "summary",
+                      id if id.starts_with("rewind-") => "rewind",
+                      _ => "enqueue",
+                  };
+                  record_memory_failure(stage, message_id, error);
+                  let diagnostic = format!(
+                      "chat observation {} for {} was not queued: {}",""")
+          R = "rust/aone_app/src/memory_emotion/recovery.rs"
+          edit(R, """                                queue.record_diagnostic(format!(
+                                              "observation {} for {}: {error}",""", """                                record_memory_failure("store", &row.message_id, &error);
+                                          queue.record_diagnostic(format!(
+                                              "observation {} for {}: {error}",""")
+          C = "rust/aone_host/src/chat/memory.rs"
+          edit(C, """            Err(_) => {
+                          // Timed-out work stays queued""", """            Err(error) => {
+                          // Timed-out work stays queued""")
+          edit(C, """                        ("stage".to_owned(), "flush".to_owned()),
+          """, """                        ("stage".to_owned(), "flush".to_owned()),
+                                  ("cause".to_owned(), error.kind().to_owned()),
+          """)
+          edit(C, """            Err(_) => {
+                          telemetry::record(RuntimeEvent {
+                              component: "memory".to_owned(),
+                              operation: "chat_memory_context".to_owned(),""", """            Err(error) => {
+                          telemetry::record(RuntimeEvent {
+                              component: "memory".to_owned(),
+                              operation: "chat_memory_context".to_owned(),""")
+          edit(C, """                    details: vec![("stage".to_owned(), "build_context".to_owned())],
+          """, """                    details: vec![
+                                  ("stage".to_owned(), "build_context".to_owned()),
+                                  ("message_id".to_owned(), request_id.to_owned()),
+                                  ("cause".to_owned(), error.kind().to_owned()),
+                              ],
+          """)
+
+          # 4. Ledger and tracker, signed.
+          B = "Bugsbunny.md"
+          line_edit(B, "| BUG-120 |", lambda l: "| BUG-120 | Major | [a] | پذیرش مالک |")
+          line_edit(B, "| BUG-126 |", lambda l: "| BUG-126 | Major | [a] | payload واقعی Windows (3.10) |")
+          line_edit(B, "- telemetry مسیر Chat", lambda l: "- **انجام شد (کلاود ۳، ۳۱ دسامبر):** مرحله، شناسه‌ی پیام و نوع خطا (بدون متن) در telemetry ثبت می‌شود (`memory_failure`، `chat_memory_context`).")
+          line_edit(B, "- تست Rust ماتریس", lambda l: "- **انجام شد (کلاود ۳، ۳۱ دسامبر):** تست Rust ماتریس Manual/Failover × Default و پنج سطح؛ رفع رد شدن `priority` ۹۰۰۱–۹۰۰۵ در قرارداد bridge با تست (`effort-priority.test.js`).")
+          line_edit(B, "- مدل فاقد پشتیبانی", lambda l: "- مدل ناشناخته هیچ پارامتر Effort نمی‌گیرد (تست‌دار).")
+          for head in ("## BUG-120", "## BUG-126"):
+              s = pathlib.Path(B).read_text()
+              start = s.index(head)
+              at = s.index("**وضعیت [~]:**", start)
+              pathlib.Path(B).write_text(s[:at] + "**وضعیت [a]:**" + s[at + len("**وضعیت [~]:**"):])
+          line_edit("PROJECT_TRACKER.md", "  - [ ] **M7", lambda l: l.replace("- [ ]", "- [x]", 1) + " **تکمیل و امضا (کلاود ۳، ۳۱ دسامبر):** `android.yml` همهٔ این موارد را دارد و versionCode در `android/native.py` افزایشی است؛ Android run 76 موفق.")
+          EOF
+          python3 /tmp/work.py
+          cat > /tmp/sums <<'EOF'
+          b6ed6f8ebe023ec9 Bugsbunny.md
+          5f887ac16e890f5d PROJECT_TRACKER.md
+          f3593bcb2f3a4af7 rust/aone_app/src/memory_emotion.rs
+          6a5cd7ef7b4717ab rust/aone_app/src/memory_emotion/observation.rs
+          b4dbaa343f363309 rust/aone_app/src/memory_emotion/recovery.rs
+          d4bb28cf459321f1 rust/aone_host/src/chat/memory.rs
+          1d57dba378031ab2 rust/aone_providers/src/gemini.rs
+          b0c734410db8c6d7 ui/src/main.jsx
+          ac12655ace4d9bba ui/src/theme-picker.js
+          c8ee172ae4bf499d ui/src/button-motion.css
+          83ac73885530f412 ui/src/chat/effort-priority.test.js
+          EOF
+          while read -r want file; do
+            got=$(sha256sum "$file" | cut -c1-16)
+            if [ "$got" != "$want" ]; then echo "::error::differs from the tested file: $file $got"; bad=1; fi
+          done < /tmp/sums
+          test -z "${bad:-}"
+      - name: Commit and build Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node ui/scripts/generate-bridge-contracts.mjs
+          git rm -q .github/workflows/tmp-tasks.yml
+          git add -A
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git commit -qm "feat: desktop button icons; BUG-120 and BUG-126 agent work; tracker M7 (Claude 3)"
+          git pull -q --rebase origin new-main
+          git push -q origin HEAD:new-main
+          gh workflow run windows-desktop.yml --ref new-main
