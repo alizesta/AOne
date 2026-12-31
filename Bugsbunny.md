@@ -3,7 +3,7 @@
 این فایل فقط باگ‌هایی را نگه می‌دارد که هنوز پیاده‌سازی، بررسی فنی یا آزمون لازم دارند. موارد تکمیل‌شده حذف می‌شوند؛ مواردی که فقط پذیرش مالک باقی دارند با وضعیت `[a]` مشخص می‌شوند.
 
 **آخرین بازبینی:** 2027-01-01  
-**HEAD فعلی مستندات:** `f5059d1ec79220aa6dc7b36a892b7525bd6957e5` (`new-main`؛ تغییرات اخیر مستنداتی‌اند).  
+**HEAD سورس بررسی‌شده:** `f5059d1ec79220aa6dc7b36a892b7525bd6957e5` (`new-main`؛ آخرین commit فقط workflow موقت Firebase را حذف کرده است).  
 **HEAD مبنای شواهد اجرایی:** `f5059d1ec79220aa6dc7b36a892b7525bd6957e5`؛ در این commit هشت بررسی CI موفق‌اند (Android APK، Eye Vision Runtime، Gemini Provider Reliability، Desktop Pointer Regression، Emotion Persistence، IPC، Secret Lifecycle و BUG-044) و Windows Desktop Installer هنگام آخرین مشاهده Pending بود. برای HEAD مستندات، CI اجرایی تازه‌ای گزارش نشده است. موفقیت CI به معنی پذیرش سخت‌افزار واقعی نیست.
 
 **راهنمای وضعیت:** `[~]` کار فنی/تستی باقی است · `[a]` فقط پذیرش مالک باقی است.  
