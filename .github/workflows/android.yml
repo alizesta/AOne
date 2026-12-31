@@ -26,7 +26,7 @@ jobs:
     env:
       ANDROID_BUILD_NUMBER: ${{ github.run_number }}
       VITE_ANDROID_BUILD_NUMBER: ${{ github.run_number }}
-      ANDROID_BUILD_TOOLS_VERSION: "36.0.0"
+      ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
       AVAN_RELEASE_KEYSTORE_BASE64: ${{ secrets.AVAN_RELEASE_KEYSTORE_BASE64 }}
       AVAN_RELEASE_STORE_PASSWORD: ${{ secrets.AVAN_RELEASE_STORE_PASSWORD }}
       AVAN_RELEASE_KEY_PASSWORD: ${{ secrets.AVAN_RELEASE_KEY_PASSWORD }}
@@ -52,14 +52,14 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: "26.13.0"
+          node-version: "26.15.1"
           cache: npm
           cache-dependency-path: ui/package-lock.json
 
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.14.11"
+          python-version: "3.15.3"
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -82,8 +82,8 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" "ndk;27.0.12077973"
-          echo "NDK_HOME=$SDK_ROOT/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-37" "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" "ndk;28.2.13676358"
+          echo "NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.0.12077973" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS_VERSION}" >> "$GITHUB_PATH"
 
@@ -106,9 +106,8 @@ jobs:
       - name: Install UI dependencies
         working-directory: ui
         run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci
-          # The CLI must match the crate's Tauri 2.8: newer templates use AGP 9, which its plugins reject.
-          npm install --no-save --no-audit --no-fund @tauri-apps/cli@2.8.4
 
       - name: Check bridge, UI types and tests
         working-directory: ui
@@ -122,6 +121,9 @@ jobs:
 
       - name: Prepare isolated Android Tauri target
         run: python android/prepare.py
+
+      - name: Resolve current stable Rust dependencies
+        run: cargo update --manifest-path ui/src-tauri/Cargo.toml
 
       - name: Initialize Android project
         working-directory: ui
@@ -173,3 +175,14 @@ jobs:
           path: ui/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload resolved dependency lockfiles
+        if: success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: aone-lockfiles-${{ github.run_number }}
+          path: |
+            ui/package-lock.json
+            ui/src-tauri/Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
