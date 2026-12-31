@@ -1,3 +1,4 @@
+import "../android.css";
 import "./android-fixes.css";
 import { resolveAndroidSwipe } from "./android-swipe.js";
 import { resolveAndroidBackAction } from "./android-back.js";
