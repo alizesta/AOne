@@ -13,18 +13,17 @@ import re
 ANDROID_APPLICATION_ID = "com.AOne.app"
 
 
-# Tauri CLI 2.8.x generates an Android project with Kotlin compiler 1.9.0.
-# Keep AndroidX/Firebase transitive Kotlin metadata within that compiler's supported
-# range until the whole Tauri Android Gradle toolchain is upgraded together.
+# Tauri CLI 2.13.1 generates the current Android Gradle/Kotlin toolchain.
+# Keep Firebase and Credential Manager aligned with its supported Kotlin metadata.
 FIREBASE_DEPENDENCIES = (
-    'implementation(platform("com.google.firebase:firebase-bom:33.8.0"))',
+    'implementation(platform("com.google.firebase:firebase-bom:35.3.0"))',
     'implementation("com.google.firebase:firebase-auth")',
     'implementation("com.google.firebase:firebase-analytics")',
     'implementation("com.google.firebase:firebase-firestore")',
     'implementation("com.google.firebase:firebase-storage")',
-    'implementation("androidx.credentials:credentials:1.3.0")',
-    'implementation("androidx.credentials:credentials-play-services-auth:1.3.0")',
-    'implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")',
+    'implementation("androidx.credentials:credentials:1.6.0")',
+    'implementation("androidx.credentials:credentials-play-services-auth:1.6.0")',
+    'implementation("com.google.android.libraries.identity.googleid:googleid:1.2.0")',
 )
 
 
