@@ -26,7 +26,7 @@ aone-ipc = { path = "../../rust/aone_ipc" }
 tauri-plugin-clipboard-manager = "=2.5.0"
 tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-fs = "=2.8.0"
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 tauri-plugin-global-shortcut = "=2.4.1"
 tauri-plugin-notification = "=2.8.1"
 
