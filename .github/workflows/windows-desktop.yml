@@ -111,6 +111,9 @@ jobs:
           toolchain: 1.101.0
           targets: x86_64-pc-windows-msvc
 
+      - name: Resolve current stable Rust workspace dependencies
+        run: cargo update --manifest-path rust/Cargo.toml
+
       - name: Resolve current stable Tauri dependencies
         run: cargo update --manifest-path ui/src-tauri/Cargo.toml
 
@@ -470,5 +473,6 @@ jobs:
           path: |
             ui/package-lock.json
             ui/src-tauri/Cargo.lock
+            rust/Cargo.lock
           if-no-files-found: error
           retention-days: 7
