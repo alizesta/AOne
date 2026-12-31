@@ -155,6 +155,15 @@ if "useLegacyPackaging = true" not in gradle_source:
 gradle_path.write_text(gradle_source, encoding="utf-8")
 print(f"[Android] Generated Gradle versionCode={version_code}")
 
+from firebase import configure_firebase
+try:
+    firebase_values = configure_firebase(app_dir, here / "google-services.json")
+except RuntimeError as error:
+    raise SystemExit(f"Android Firebase configuration failed: {error}") from error
+firebase_ready = bool(firebase_values["FIREBASE_APP_ID"] and firebase_values["FIREBASE_API_KEY"])
+print(f"[Android] Firebase Android Auth configuration: {'ready' if firebase_ready else 'not configured'}")
+
+
 # Smaller native code for the phone. Cargo starts after this script, so it reads the profile.
 cargo_path = here.parent / "ui/src-tauri/Cargo.toml"
 cargo = cargo_path.read_text(encoding="utf-8")
