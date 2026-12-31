@@ -32,10 +32,22 @@ jobs:
       AVAN_RELEASE_KEY_PASSWORD: ${{ secrets.AVAN_RELEASE_KEY_PASSWORD }}
       AVAN_RELEASE_KEY_ALIAS: ${{ vars.AVAN_RELEASE_KEY_ALIAS }}
       AVAN_RELEASE_CERT_SHA256: ${{ vars.AVAN_RELEASE_CERT_SHA256 }}
+      FIREBASE_ANDROID_CONFIG_BASE64: ${{ secrets.FIREBASE_ANDROID_CONFIG_BASE64 }}
 
     steps:
       - name: Checkout AOne monorepo
         uses: actions/checkout@v4
+ 
+      - name: Configure Firebase Android app
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "\${FIREBASE_ANDROID_CONFIG_BASE64:-}" ]]; then
+            printf '%s' "$FIREBASE_ANDROID_CONFIG_BASE64" | base64 --decode > android/google-services.json
+            echo "Firebase Android configuration supplied."
+          else
+            echo "Firebase Android configuration is not configured; APK will build without Google account sign-in."
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
