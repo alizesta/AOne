@@ -18,8 +18,8 @@ class GeneratedAndroidToolchainTests(unittest.TestCase):
             (project / "gradle" / "wrapper").mkdir()
             (project / "build.gradle.kts").write_text(
                 'plugins {\n'
-                '    id("com.android.application") version "9.3.1" apply false\n'
-                '    id("org.jetbrains.kotlin.android") version "2.2.0" apply false\n'
+                '    id("com.android.application") version "9.6.0" apply false\n'
+                '    id("org.jetbrains.kotlin.android") version "2.5.0" apply false\n'
                 '}\n',
                 encoding="utf-8",
             )
@@ -28,7 +28,7 @@ class GeneratedAndroidToolchainTests(unittest.TestCase):
                 encoding="utf-8",
             )
             (project / "gradle" / "wrapper" / "gradle-wrapper.properties").write_text(
-                'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.6.1-bin.zip\n',
+                'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.3-bin.zip\n',
                 encoding="utf-8",
             )
 
