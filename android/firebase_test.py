@@ -66,7 +66,7 @@ class FirebaseAndroidConfigTests(unittest.TestCase):
         self.assertEqual(values, second_values)
         for dependency in FIREBASE_DEPENDENCIES:
             self.assertEqual(twice.count(dependency), 1)
-        self.assertIn(r'buildConfigField("String", "FIREBASE_PROJECT_ID", "\"kira-4b72f\"")', twice)
+        self.assertIn(r'buildConfigField("String", "FIREBASE_PROJECT_ID", "\"aone-test\"")', twice)
         self.assertIn(r'buildConfigField("String", "FIREBASE_WEB_CLIENT_ID", "\"923525907829-example.apps.googleusercontent.com\"")', twice)
         self.assertIn("buildFeatures { buildConfig = true }", twice)
 
