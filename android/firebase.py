@@ -33,7 +33,7 @@ def _matching_brace(source: str, opening: int) -> int:
         char = source[index]
         following = source[index + 1] if index + 1 < len(source) else ""
         if line_comment:
-            if char == "\\n":
+            if char == "\n":
                 line_comment = False
         elif block_comment:
             if char == "*" and following == "/":
@@ -42,7 +42,7 @@ def _matching_brace(source: str, opening: int) -> int:
         elif quote:
             if escaped:
                 escaped = False
-            elif char == "\\\\":
+            elif char == "\\":
                 escaped = True
             elif char == quote:
                 quote = None
@@ -65,7 +65,7 @@ def _matching_brace(source: str, opening: int) -> int:
 
 
 def _locate_block(source: str, name: str) -> tuple[int, int, int]:
-    matches = list(re.finditer(rf"(?m)^\\s*{re.escape(name)}\\s*\\{{", source))
+    matches = list(re.finditer(rf"(?m)^\s*{re.escape(name)}\s*\{{", source))
     if len(matches) != 1:
         raise RuntimeError(f"Expected exactly one {name} block; found {len(matches)}")
     opening = source.find("{", matches[0].start())
@@ -140,11 +140,11 @@ def _set_build_config_field(source: str, field: str, value: str) -> str:
     declaration = f'buildConfigField("String", "{field}", {json.dumps(value)})'
     _, opening, closing = _locate_block(source, "defaultConfig")
     body = source[opening + 1:closing]
-    pattern = re.compile(rf'(?m)^\\s*buildConfigField\\("String",\\s*"{re.escape(field)}",.*\\)\\s*$')
+    pattern = re.compile(rf'(?m)^\s*buildConfigField\("String",\s*"{re.escape(field)}",.*\)\s*$')
     if pattern.search(body):
         body = pattern.sub("        " + declaration, body)
     else:
-        body = body.rstrip() + "\\n        " + declaration + "\\n    "
+        body = body.rstrip() + "\n        " + declaration + "\n    "
     return source[:opening + 1] + body + source[closing:]
 
 
@@ -160,21 +160,21 @@ def configure_firebase(app_dir: pathlib.Path, config_path: pathlib.Path) -> dict
     body = source[dependencies_open + 1:dependencies_close]
     for dependency in FIREBASE_DEPENDENCIES:
         if dependency not in body:
-            body = body.rstrip() + "\\n    " + dependency + "\\n"
+            body = body.rstrip() + "\n    " + dependency + "\n"
     source = source[:dependencies_open + 1] + body + source[dependencies_close:]
 
     _, android_open, android_close = _locate_block(source, "android")
     android_body = source[android_open + 1:android_close]
-    build_features = list(re.finditer(r"(?m)^\\s*buildFeatures\\s*\\{", android_body))
+    build_features = list(re.finditer(r"(?m)^\s*buildFeatures\s*\{", android_body))
     if build_features:
         feature_open = android_body.find("{", build_features[0].start())
         feature_close = _matching_brace(android_body, feature_open)
         feature_body = android_body[feature_open + 1:feature_close]
-        if not re.search(r"(?m)^\\s*buildConfig\\s*=\\s*true\\s*$", feature_body):
-            feature_body = feature_body.rstrip() + "\\n        buildConfig = true\\n    "
+        if not re.search(r"(?m)^\s*buildConfig\s*=\s*true\s*$", feature_body):
+            feature_body = feature_body.rstrip() + "\n        buildConfig = true\n    "
         android_body = android_body[:feature_open + 1] + feature_body + android_body[feature_close:]
     else:
-        android_body = android_body.rstrip() + "\\n    buildFeatures { buildConfig = true }\\n"
+        android_body = android_body.rstrip() + "\n    buildFeatures { buildConfig = true }\n"
     source = source[:android_open + 1] + android_body + source[android_close:]
 
     for field, value in values.items():
