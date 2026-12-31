@@ -30,6 +30,20 @@ import android.media.ImageReader
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
+import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.exceptions.GetCredentialException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
@@ -72,6 +86,9 @@ abstract class KiraActivity : TauriActivity() {
   private var speechLanguage = ""
   private var pendingLiveStart = false
   private var overlaySettingsOpen = false
+  private var firebaseApp: FirebaseApp? = null
+  private var firebaseAuth: FirebaseAuth? = null
+  private var firebaseAuthListener: FirebaseAuth.AuthStateListener? = null
 
   private val speechListener = object : RecognitionListener {
     override fun onReadyForSpeech(params: Bundle?) { dispatchSpeech("listening") }
@@ -98,6 +115,7 @@ abstract class KiraActivity : TauriActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    initializeFirebaseAuth()
     // Keep the page above the keyboard so the composer and bottom tabs stay reachable.
     ViewCompat.setOnApplyWindowInsetsListener(findViewById<View>(android.R.id.content)) { view, insets ->
       view.setPadding(0, 0, 0, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
@@ -131,6 +149,15 @@ abstract class KiraActivity : TauriActivity() {
       fun camera(action: String) {
         runOnUiThread { handleCamera(action) }
       }
+
+      @JavascriptInterface
+      fun firebaseSignIn() { runOnUiThread { beginFirebaseGoogleSignIn() } }
+
+      @JavascriptInterface
+      fun firebaseSignOut() { runOnUiThread { firebaseAuth?.signOut(); dispatchFirebaseUser(firebaseAuth?.currentUser) } }
+
+      @JavascriptInterface
+      fun firebaseCurrentUser() { runOnUiThread { dispatchFirebaseUser(firebaseAuth?.currentUser) } }
     }, "KiraAndroid")
   }
 
@@ -161,6 +188,10 @@ abstract class KiraActivity : TauriActivity() {
     stopCamera(null)
     speechWebView = null
     KiraService.setStatusListener(null)
+    firebaseAuthListener?.let { listener -> firebaseAuth?.removeAuthStateListener(listener) }
+    firebaseAuthListener = null
+    firebaseAuth = null
+    firebaseApp = null
     super.onDestroy()
   }
 
@@ -270,6 +301,120 @@ abstract class KiraActivity : TauriActivity() {
     runOnUiThread {
       speechWebView?.evaluateJavascript(
         "window.dispatchEvent(new CustomEvent('aone-android-speech',{detail:$payload}))",
+        null
+      )
+    }
+  }
+
+  private fun initializeFirebaseAuth() {
+    val configured = BuildConfig.FIREBASE_PROJECT_ID.isNotBlank()
+      && BuildConfig.FIREBASE_APP_ID.isNotBlank()
+      && BuildConfig.FIREBASE_API_KEY.isNotBlank()
+      && BuildConfig.FIREBASE_SENDER_ID.isNotBlank()
+    if (!configured) return
+
+    val existing = FirebaseApp.getApps(this).firstOrNull()
+    val options = FirebaseOptions.Builder()
+      .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
+      .setApplicationId(BuildConfig.FIREBASE_APP_ID)
+      .setApiKey(BuildConfig.FIREBASE_API_KEY)
+      .setGcmSenderId(BuildConfig.FIREBASE_SENDER_ID)
+      .apply {
+        if (BuildConfig.FIREBASE_STORAGE_BUCKET.isNotBlank()) {
+          setStorageBucket(BuildConfig.FIREBASE_STORAGE_BUCKET)
+        }
+      }
+      .build()
+    firebaseApp = existing ?: FirebaseApp.initializeApp(this, options)
+    firebaseApp?.let { app ->
+      firebaseAuth = FirebaseAuth.getInstance(app)
+      val listener = FirebaseAuth.AuthStateListener { auth ->
+        dispatchFirebaseUser(auth.currentUser)
+      }
+      firebaseAuthListener = listener
+      firebaseAuth?.addAuthStateListener(listener)
+    }
+  }
+
+  private fun beginFirebaseGoogleSignIn() {
+    val auth = firebaseAuth
+    val webClientId = BuildConfig.FIREBASE_WEB_CLIENT_ID
+    if (auth == null || webClientId.isBlank()) {
+      dispatchFirebase("error", message = "Firebase Google sign-in is not configured for com.kira.app.")
+      return
+    }
+
+    val option = GetGoogleIdOption.Builder()
+      .setFilterByAuthorizedAccounts(false)
+      .setServerClientId(webClientId)
+      .setAutoSelectEnabled(false)
+      .build()
+    val request = GetCredentialRequest.Builder()
+      .addCredentialOption(option)
+      .build()
+    val manager = CredentialManager.create(this)
+    manager.getCredentialAsync(
+      this,
+      request,
+      CancellationSignal(),
+      mainExecutor,
+      object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+        override fun onResult(result: GetCredentialResponse) {
+          val credential = result.credential
+          if (credential !is CustomCredential
+            || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+            dispatchFirebase("error", message = "Google did not return a supported sign-in credential.")
+            return
+          }
+          val idToken = runCatching {
+            GoogleIdTokenCredential.createFrom(credential.data).idToken
+          }.getOrElse {
+            dispatchFirebase("error", message = "The Google ID token could not be read.")
+            return
+          }
+          val firebaseCredential = GoogleAuthProvider.getCredential(idToken, null)
+          auth.signInWithCredential(firebaseCredential).addOnCompleteListener { task ->
+            if (task.isSuccessful) dispatchFirebaseUser(auth.currentUser)
+            else dispatchFirebase("error", message = task.exception?.localizedMessage ?: "Firebase sign-in failed.")
+          }
+        }
+
+        override fun onError(error: GetCredentialException) {
+          dispatchFirebase("error", message = error.localizedMessage ?: "Google sign-in was cancelled or failed.")
+        }
+      }
+    )
+  }
+
+  private fun dispatchFirebaseUser(user: FirebaseUser?) {
+    dispatchFirebase(
+      if (user == null) "signed_out" else "signed_in",
+      uid = user?.uid.orEmpty(),
+      email = user?.email.orEmpty(),
+      displayName = user?.displayName.orEmpty(),
+      photoUrl = user?.photoUrl?.toString().orEmpty()
+    )
+  }
+
+  private fun dispatchFirebase(
+    type: String,
+    uid: String = "",
+    email: String = "",
+    displayName: String = "",
+    photoUrl: String = "",
+    message: String = ""
+  ) {
+    val payload = JSONObject()
+      .put("type", type)
+      .put("uid", uid)
+      .put("email", email)
+      .put("displayName", displayName)
+      .put("photoUrl", photoUrl)
+      .put("message", message)
+      .toString()
+    runOnUiThread {
+      speechWebView?.evaluateJavascript(
+        "window.dispatchEvent(new CustomEvent('aone-firebase-auth',{detail:$payload}))",
         null
       )
     }
