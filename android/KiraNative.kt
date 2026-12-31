@@ -341,7 +341,7 @@ abstract class KiraActivity : TauriActivity() {
     val auth = firebaseAuth
     val webClientId = BuildConfig.FIREBASE_WEB_CLIENT_ID
     if (auth == null || webClientId.isBlank()) {
-      dispatchFirebase("error", message = "Firebase Google sign-in is not configured for com.kira.app.")
+      dispatchFirebase("error", message = "Firebase Google sign-in is not configured for com.AOne.app.")
       return
     }
 
