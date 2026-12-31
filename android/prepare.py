@@ -10,6 +10,8 @@ import pathlib
 import re
 import shutil
 
+from firebase import ANDROID_APPLICATION_ID
+
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -140,7 +142,7 @@ def prepare_android_project(
     native_script = (android_dir / "native.py").resolve()
     android_config = {
         "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-        "identifier": "com.kira.app",
+        "identifier": ANDROID_APPLICATION_ID,
         "build": {
             "beforeBuildCommand": f'npm run build && python3 "{native_script}"',
         },
