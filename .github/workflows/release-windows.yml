@@ -31,10 +31,10 @@ jobs:
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Download the installer built above
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: AOne-Windows-Installer
 
