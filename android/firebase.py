@@ -142,12 +142,12 @@ def _set_build_config_field(source: str, field: str, value: str) -> str:
     _, opening, closing = _locate_block(source, "defaultConfig")
     body = source[opening + 1:closing]
     pattern = re.compile(
-        rf'(?m)^[ \\t]*buildConfigField\\("String",[ \\t]*"{re.escape(field)}",.*\\)[ \\t]*$'
+        rf'(?m)^[ \t]*buildConfigField\("String",[ \t]*"{re.escape(field)}",.*\)[ \t]*$'
     )
     if pattern.search(body):
         body = pattern.sub("        " + declaration, body)
     else:
-        body = body.rstrip() + "\\n        " + declaration + "\\n    "
+        body = body.rstrip() + "\n        " + declaration + "\n    "
     return source[:opening + 1] + body + source[closing:]
 
 
@@ -163,21 +163,21 @@ def configure_firebase(app_dir: pathlib.Path, config_path: pathlib.Path) -> dict
     body = source[dependencies_open + 1:dependencies_close]
     for dependency in FIREBASE_DEPENDENCIES:
         if dependency not in body:
-            body = body.rstrip() + "\\n    " + dependency + "\\n"
+            body = body.rstrip() + "\n    " + dependency + "\n"
     source = source[:dependencies_open + 1] + body + source[dependencies_close:]
 
     _, android_open, android_close = _locate_block(source, "android")
     android_body = source[android_open + 1:android_close]
-    build_features = list(re.finditer(r"(?m)^\\s*buildFeatures\\s*\\{", android_body))
+    build_features = list(re.finditer(r"(?m)^\s*buildFeatures\s*\{", android_body))
     if build_features:
         feature_open = android_body.find("{", build_features[0].start())
         feature_close = _matching_brace(android_body, feature_open)
         feature_body = android_body[feature_open + 1:feature_close]
-        if not re.search(r"(?m)^\\s*buildConfig\\s*=\\s*true\\s*$", feature_body):
-            feature_body = feature_body.rstrip() + "\\n        buildConfig = true\\n    "
+        if not re.search(r"(?m)^\s*buildConfig\s*=\s*true\s*$", feature_body):
+            feature_body = feature_body.rstrip() + "\n        buildConfig = true\n    "
         android_body = android_body[:feature_open + 1] + feature_body + android_body[feature_close:]
     else:
-        android_body = android_body.rstrip() + "\\n    buildFeatures { buildConfig = true }\\n"
+        android_body = android_body.rstrip() + "\n    buildFeatures { buildConfig = true }\n"
     source = source[:android_open + 1] + android_body + source[android_close:]
 
     for field, value in values.items():
