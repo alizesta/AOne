@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@aone/tokens": "0.1.0",
-    "glisse": "1.0.1"
+    "glisse": "1.0.4"
   },
   "exports": {
     ".": "./src/index.tsx",
