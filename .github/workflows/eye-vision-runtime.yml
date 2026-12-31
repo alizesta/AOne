@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install ALSA build dependencies
         if: runner.os == 'Linux'
