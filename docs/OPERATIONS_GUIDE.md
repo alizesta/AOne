@@ -9,7 +9,7 @@ This guide covers the current Kira desktop product. Detailed architecture and ac
 - Do not move databases or credential files while Kira is running.
 - A successful file copy is not proof that migration, startup or rollback succeeded.
 
-## 2. Android builds and build number
+## Android builds and build number
 
 The **Android APK** workflow builds signed APKs from `AOne/new-main`.
 
@@ -19,7 +19,7 @@ The **Android APK** workflow builds signed APKs from `AOne/new-main`.
 - This displayed number is the Actions run number, not Android's generated `versionCode`; the latter remains independently monotonic for installation upgrades.
 - A local Android build without the CI variable does not show a fabricated number.
 
-## 3. Chat and model selection
+## 2. Chat and model selection
 
 - Chat supports scoped conversations, attachments, a bounded message queue, Stop and tool progress/approval feedback.
 - The model picker under the composer lists eligible Free Gemini Chat models. Auto clears the manual model preference.
