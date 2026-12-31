@@ -51,7 +51,7 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install Linux native build prerequisites
         if: runner.os == 'Linux'
