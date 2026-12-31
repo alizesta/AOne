@@ -51,9 +51,9 @@ def firebase_config(package_name: str = ANDROID_APPLICATION_ID) -> dict:
 class FirebaseAndroidConfigTests(unittest.TestCase):
     def test_firebase_dependencies_match_current_tauri_kotlin_toolchain(self):
         self.assertIn('firebase-bom:35.3.0', FIREBASE_DEPENDENCIES[0])
-        self.assertIn('androidx.credentials:credentials:1.6.0', FIREBASE_DEPENDENCIES)
-        self.assertIn('androidx.credentials:credentials-play-services-auth:1.6.0', FIREBASE_DEPENDENCIES)
-        self.assertIn('googleid:1.2.0', FIREBASE_DEPENDENCIES)
+        self.assertIn('implementation("androidx.credentials:credentials:1.6.0")', FIREBASE_DEPENDENCIES)
+        self.assertIn('implementation("androidx.credentials:credentials-play-services-auth:1.6.0")', FIREBASE_DEPENDENCIES)
+        self.assertIn('implementation("com.google.android.libraries.identity.googleid:googleid:1.2.0")', FIREBASE_DEPENDENCIES)
         self.assertFalse(any('1.3.0' in item or '33.8.0' in item or '1.1.1' in item for item in FIREBASE_DEPENDENCIES))
 
     def test_adds_firebase_and_google_identity_dependencies_idempotently(self):
