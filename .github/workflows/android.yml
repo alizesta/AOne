@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -n "\${FIREBASE_ANDROID_CONFIG_BASE64:-}" ]]; then
+          if [[ -n "${FIREBASE_ANDROID_CONFIG_BASE64:-}" ]]; then
             printf '%s' "$FIREBASE_ANDROID_CONFIG_BASE64" | base64 --decode > android/google-services.json
             echo "Firebase Android configuration supplied."
           else
