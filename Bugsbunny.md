@@ -3,8 +3,9 @@
 این فایل فقط باگ‌هایی را نگه می‌دارد که هنوز پیاده‌سازی، بررسی فنی یا آزمون لازم دارند. موارد تکمیل‌شده حذف می‌شوند؛ مواردی که فقط پذیرش مالک باقی دارند با وضعیت `[a]` مشخص می‌شوند.
 
 **آخرین بازبینی:** 2027-01-01  
-**HEAD سورس بررسی‌شده:** `f5059d1ec79220aa6dc7b36a892b7525bd6957e5` (`new-main`؛ آخرین commit فقط workflow موقت Firebase را حذف کرده است).  
-**HEAD مبنای شواهد اجرایی:** `f5059d1ec79220aa6dc7b36a892b7525bd6957e5`؛ در این commit هشت بررسی CI موفق‌اند (Android APK، Eye Vision Runtime، Gemini Provider Reliability، Desktop Pointer Regression، Emotion Persistence، IPC، Secret Lifecycle و BUG-044) و Windows Desktop Installer هنگام آخرین مشاهده Pending بود. برای HEAD مستندات، CI اجرایی تازه‌ای گزارش نشده است. موفقیت CI به معنی پذیرش سخت‌افزار واقعی نیست.
+**HEAD فعلی new-main:** 3744bd187f66082192fa9b69c5001f01866c631c.  
+**آخرین مبنای تغییر سورس برنامه:** 770e0c57a5000189baae60ac3fe23e42c0196b9a؛ commitهای بعدیِ HEAD فقط workflow موقت Firebase را اضافه و حذف کرده‌اند.  
+**CI روی مبنای سورس:** Android APK، Eye Vision Runtime، Gemini Provider Reliability، Desktop Pointer Regression، Emotion Persistence، IPC، Secret Lifecycle و BUG-044 موفق‌اند؛ Windows Desktop Installer هنگام آخرین مشاهده هنوز در حال اجرا بود. برای commit مستندات CI تازه‌ای اجرا نشده است. موفقیت CI به معنی پذیرش سخت‌افزار واقعی نیست.
 
 **راهنمای وضعیت:** `[~]` کار فنی/تستی باقی است · `[a]` فقط پذیرش مالک باقی است.  
 **اولویت:** P0 بحرانی · P1 زیاد · P2 متوسط. شماره‌های این فایل از ۱ شروع شده‌اند؛ شناسه‌های قبلی در هر مورد برای حفظ ارجاع اسناد دیگر آمده‌اند.
@@ -13,20 +14,26 @@
 
 | شماره | اولویت | وضعیت | عنوان | پیش‌نیاز |
 |---:|---|---|---|---|
-| 1 | P0 | [~] | هویت و شخصیت واقعی Avan در تمام مسیرهای Chat/Live | پایهٔ شخصیت |
+| 1 | P0 | [~] | جداسازی هویت محصول AOne از شخصیت Avan | پایهٔ شخصیت |
 | 2 | P0 | [~] | پایداری نشست Gemini Live و بازیابی اتصال | پایهٔ Live برای Vision |
-| 3 | P0 | [~] | شناسهٔ یکتای هر اجرای Vision و رد فریم‌های قدیمی | پیش‌نیاز امنِ restart |
-| 4 | P0 | [~] | هماهنگی چرخهٔ عمر Android Camera/Vision با Live | 2 و 3 |
-| 5 | P1 | [~] | تاب‌آوری در برابر خطای موقت IPC فریم Android | 3 و 4 |
-| 6 | P1 | [~] | صحت وضعیت و تحویل واقعی Live Vision در Windows/Android | 2 تا 5 |
+| 3 | P0 | [~] | شناسهٔ یکتای هر اجرای Vision و رد فریم‌های قدیمی | پیش‌نیاز امن restart |
+| 4 | P0 | [~] | هماهنگی lifecycle دوربین Android با Live | 2 و 3 |
+| 5 | P1 | [~] | خطای موقت IPC نباید کل Live Vision را متوقف کند | 3 و 4 |
+| 6 | P1 | [~] | صحت وضعیت و تحویل واقعی Live Vision | 2 تا 5 |
 | 7 | P1 | [~] | تشخیص قطعی HTTP 400 / INVALID_ARGUMENT | مستقل |
-| 8 | P1 | [~] | عنوان خودکار موضوعی گفتگو | مستقل |
-| 9 | P1 | [~] | تشخیص علت کندی و بسته‌شدن درخواست‌ها | مستقل |
-| 10 | P1 | [~] | بازیابی معنایی و محدودیت زمانی Memory | مستقل؛ بهبود Chat/Live |
-| 11 | P2 | [a] | پذیرش روی دستگاه برای ناوبری Android Settings/Back | پیاده‌سازی و CI انجام شده |
+| 8 | P1 | [~] | کیفیت و به‌روزرسانی عنوان خودکار گفتگو | مستقل |
+| 9 | P1 | [~] | کندی، بسته‌شدن درخواست و تشخیص علت | مستقل |
+| 10 | P1 | [~] | اتصال واقعی Memory معنایی به Chat/Live و حذف full scan | مستقل |
+| 11 | P2 | [a] | پذیرش روی دستگاه برای Android Settings/Back | پیاده‌سازی و CI انجام شده |
+| 12 | P1 | [~] | جلوگیری از موفقیت کاذب پاسخ خالی/ناقص Provider | مستقل |
+| 13 | P1 | [~] | گزارش صحیح شکست ذخیرهٔ پاسخ دستیار | مستقل |
+| 14 | P1 | [~] | جلوگیری از گم‌شدن turnهای تاریخچهٔ Live | مستقل |
+| 15 | P2 | [~] | تفکیک خطای دیتابیس از تاریخچهٔ خالی Live | مستقل |
+| 16 | P1 | [~] | اتصال end-to-end کتابخانهٔ Skills به نصب و prompt | یکپارچه‌سازی Runtime |
+| 17 | P2 | [~] | قرارداد Thinking Effort برای مدل‌ها و Providerهای پشتیبانی‌شده | مستقل |
+| 18 | P2 | [~] | جلوگیری از نمایش ورود Firebase در build بدون تنظیمات | مستقل |
 
-ترتیب ۲ تا ۶ عمدی است: ابتدا باید نشست Live قابل اتکا باشد، سپس هر اجرای Vision هویت مستقل داشته باشد، بعد lifecycle و retry اندروید اصلاح شوند و در پایان صحت انتهابه‌انتهای فریم سنجیده شود. منشأ دقیق قطع‌های گزارش‌شده هنوز با trace واقعی دستگاه اثبات نشده؛ موارد زیر رفتارهای کد و شکاف‌های آزمونِ مشاهده‌شده‌اند، نه ادعای علت قطعی شبکه.
-
+ترتیب ۲ تا ۶ عمدی است: ابتدا نشست Live، سپس هویت مستقل هر اجرای Vision، lifecycle و retry اندروید، و در پایان صحت انتهابه‌انتهای فریم. باگ‌های ۱۲ تا ۱۸ مستقل از زنجیرهٔ Vision هستند و می‌توانند موازی بررسی شوند. منشأ دقیق قطع‌های گزارش‌شده هنوز با trace واقعی دستگاه اثبات نشده؛ موارد زیر رفتارهای کد و شکاف‌های آزمونِ مشاهده‌شده‌اند، نه ادعای علت قطعی شبکه.
 ---
 
 ## 1. BUG-001 — جداسازی هویت محصول AOne از شخصیت مکالمه‌ای Avan
@@ -217,27 +224,29 @@
 
 ---
 
-## 8. BUG-008 — ذخیره‌نشدن عنوان خودکار گفتگو در دیتابیس
+## 8. BUG-008 — عنوان خودکار فقط بریدۀ اولین پیام است، نه عنوان موضوعی و قابل به‌روزرسانی
 
 **اولویت:** P1 — زیاد  
 **پلتفرم:** Windows و Android  
 **وضعیت:** [~]  
 **ارجاع قبلی:** BUG-124
 
-**رفتار قطعی در سورس:** وقتی کاربر اولین پیام را می‌فرستد، `ui/src/chat/ChatWorkspace.jsx` گفتگوی تازه را با `chat.create_conversation` و بدون `title` می‌سازد. Host در `rust/aone_host/src/history.rs` عنوان خالی را می‌پذیرد و `rust/aone_host/src/sqlite_store/conversations.rs` همان عنوان خالی را در SQLite ذخیره می‌کند. سپس UI عنوانی کوتاه از متن پیام را فقط در state محلی React قرار می‌دهد؛ مسیر خودکار `chat.update_conversation` وجود ندارد و آن IPC فقط برای تغییرنام دستی و pin استفاده شده است. پس از refresh، بازکردن دوبارهٔ گفتگو یا restart، عنوان محلی از بین می‌رود و UI عنوان جایگزین «گفتگو/Conversation» نشان می‌دهد.
+**اصلاح تشخیص قبلی:** عنوان خودکار واقعاً در SQLite ذخیره می‌شود؛ ادعای ذخیره‌نشدن عنوان درست نبود. در rust/aone_host/src/sqlite_store/messages.rs، داخل تراکنش append_turn برای اولین پیام معنادار کاربر topic_title(text) اجرا و عنوان placeholder ذخیره می‌شود. این رفتار باید حفظ شود.
+
+**نقص باقی‌مانده:** topic_title فقط متن اولین پیام معنادار را به حداکثر ۴۰ نویسه کوتاه می‌کند. عنوان با شکل‌گیری موضوع گفتگو بازبینی نمی‌شود؛ بنابراین پیام اول ممکن است مقدمه یا درخواست کلی باشد و عنوان ضعیف تا پایان بماند. این عنوان موضوعی/هوشمند نیست.
 
 **کار لازم:**
-- بعد از ثبت موفق اولین پیام معنادار، عنوان کوتاه موضوعی را از همان متن موجود بساز و از مسیر Host آن را در SQLite ذخیره کن؛ برای این کار درخواست مدل اضافه نفرست.
-- عنوان موقت UI فقط تا زمان تأیید Host موقت بماند؛ خطای persist باید قابل retry و قابل مشاهده باشد.
-- عنوان دستی را از عنوان خودکار متمایز کن؛ بعد از ویرایش دستی، به‌روزرسانی خودکار نباید آن را overwrite کند.
-- اگر پیام اول فقط پیوست یا متن بسیار کوتاه/بی‌معنا بود، fallback پایدار و قابل‌فهم داشته باش؛ عنوان خالی ذخیره نشود.
-- عنوان با زبان پیام هماهنگ، کوتاه، بدون newline و محدود به اندازهٔ دیتابیس باشد.
+- عنوان اولیهٔ سریع و deterministic فعلی باقی بماند؛ ایجاد گفتگو نباید به درخواست مدل اضافه وابسته شود.
+- پس از جمع‌شدن شواهد کافی از چند پیام اول، عنوان کوتاه موضوعی به‌روزرسانی شود؛ استخراج محلی/ساختاریافته در اولویت باشد.
+- مشخص شود عنوان خودکار است یا دستی؛ عنوان دستی مالک هرگز overwrite نشود.
+- update عنوان اتمیک، conversation-scoped و در restart پایدار بماند.
+- سلام، پیام کوتاه، slash command، پیوست‌محور و تغییر موضوع رفتار مشخص داشته باشند.
 
 **پذیرش:**
-- عنوان پس از ارسال پیام، refresh فهرست، بستن و بازکردن اپ و restart همچنان باقی بماند.
-- عنوان موضوعی از متن واقعی همان گفتگو ساخته شود، نه از پاسخ حدسی یا دادهٔ گفتگوی دیگر.
-- تغییرنام دستی پایدار بماند و هرگز با عنوان خودکار جایگزین نشود.
-- تست UI، IPC/Host و persistence برای پیام فارسی، انگلیسی، پیام کوتاه، پیوست‌محور و شکست ذخیره‌سازی اضافه شوند.
+- عنوان اولیه داخل تراکنش پیام اول پایدار بماند.
+- بعد از شکل‌گیری موضوع، عنوان بهتر ذخیره شود و بعد از restart نیز دیده شود.
+- عنوان دستی هرگز overwrite نشود.
+- تست فارسی/انگلیسی، پیام مبهم، پیوست، چندموضوعی و رقابت update دستی/خودکار اضافه شود.
 
 ## 9. BUG-009 — کندی، بسته‌شدن درخواست و تشخیص علت بدون شاهد
 
@@ -305,3 +314,117 @@
 - [ ] Back هنگام بازبودن فهرست گفتگوها فقط Drawer را ببندد.
 
 **معیار بستن:** هر چهار مورد روی دستگاه واقعی تأیید شوند. تا پیش از آن، این مورد فقط پذیرش مالک است و کار کدنویسی جدید برایش ثبت نشده است.
+
+## 12. BUG-012 — Provider می‌تواند پاسخ خالی یا ناقص را موفق اعلام کند
+
+**اولویت:** P1 — زیاد  
+**پلتفرم:** Windows و Android؛ Gemini، OpenAI-compatible و Anthropic  
+**وضعیت:** [~]
+
+**شواهد:**
+- rust/aone_providers/src/gemini.rs: read_stream_reader، با وجود اعتبارسنجی STOP، متن خالی و بدون function call را به TurnOutput موفق تبدیل می‌کند.
+- rust/aone_providers/src/openai.rs: وجود هر string در finish_reason مقدار finished را true می‌کند؛ length و content_filter از stop موفق جدا نشده‌اند. [DONE] نیز به‌تنهایی finished می‌کند.
+- rust/aone_providers/src/anthropic.rs: message_stop پایان را ثبت می‌کند ولی message_delta.stop_reason را بررسی نمی‌کند؛ max_tokens از تکمیل عادی تفکیک نمی‌شود.
+- rust/aone_chat/src/gateway.rs و tools.rs خروجی خالی و بدون tool call را می‌توانند Completed کنند؛ rust/aone_host/src/chat/worker.rs آن را ذخیره و request_completed منتشر می‌کند.
+
+**اثر:** پاسخ خالی یا ناقص به‌عنوان جواب موفق ثبت می‌شود و fallback اجرا نمی‌شود.
+
+**کار لازم:** terminal reason هر Provider مطابق پروتکل اعتبارسنجی شود؛ خالی‌بودن هم‌زمان text و calls success نباشد؛ truncation، content filter، cancellation و stream interruption خطای typed داشته باشند. پس از tool side-effect فقط replay امن مجاز باشد.
+
+**پذیرش:** تست fake stream برای Gemini STOP خالی، OpenAI length/content_filter/DONE بدون finish reason و Anthropic max_tokens/message_stop خالی؛ هیچ پاسخ خالی با status=completed ذخیره نشود.
+
+## 13. BUG-013 — شکست ذخیرهٔ پاسخ دستیار پنهان می‌شود و درخواست موفق اعلام می‌شود
+
+**اولویت:** P1 — زیاد  
+**پلتفرم:** Windows و Android؛ Chat  
+**وضعیت:** [~]
+
+**شواهد قطعی:** در rust/aone_host/src/chat/worker.rs شاخهٔ Run::Completed شکست store.append_turn برای پیام assistant را فقط به reply_saved=false تبدیل می‌کند. با این حال همان مسیر finish(Status::Completed, request_completed, Outcome::Completed, ...) را اجرا می‌کند و خطای persistence را منتشر نمی‌کند.
+
+**اثر:** متن لحظه‌ای در UI دیده می‌شود، اما بعد از refresh/restart در تاریخچه نیست؛ telemetry هم درخواست را موفق می‌شمارد.
+
+**کار لازم:** model_completed و assistant_persisted جدا ثبت شوند؛ failure با request_id به UI/telemetry برسد؛ retry ذخیره idempotent و بدون پیام تکراری باشد؛ متن پاسخ برای بازیابی امن نگه داشته شود.
+
+**پذیرش:** با تزریق شکست append_turn، ذخیره‌شدن موفق گزارش نشود؛ reconnect وضعیت قابل بازیابی داشته باشد؛ retry یک پیام assistant بیشتر نسازد.
+
+## 14. BUG-014 — صف تاریخچهٔ Gemini Live می‌تواند turnهای صوتی را حذف کند
+
+**اولویت:** P1 — زیاد  
+**پلتفرم:** Windows و Android؛ تاریخچه و Memory مکالمهٔ Live  
+**وضعیت:** [~]
+
+**شواهد قطعی:** در rust/aone_host/src/bootstrap.rs تابع install_composite_tools یک sync_channel با ظرفیت ۲۵۶ برای turnهای صوتی می‌سازد. callback از try_send استفاده می‌کند؛ صف پر یا receiver قطع‌شده پیام را رد می‌کند و فقط eprintln! باقی می‌ماند. Writer نیز شکست create_conversation یا ChatStore::append را فقط log می‌کند و retry ندارد.
+
+**اثر:** در مکالمهٔ طولانی یا کندی دیسک، transcript صوتی ناقص می‌شود؛ چون Memory از پیام commit‌شده observation می‌گیرد، خاطرهٔ همان turn هم از دست می‌رود.
+
+**کار لازم:** تحویل durable/acknowledged، retry محدود، overflow قابل مشاهده و drain کنترل‌شده هنگام shutdown؛ بدون نگه‌داشتن lock صوتی در انتظار دیسک. شناسهٔ turn برای idempotency استفاده شود.
+
+**پذیرش:** writer کند، صف پر، disk error و shutdown آزمون شوند؛ هیچ turn بدون وضعیت dropped/failed حذف نشود؛ retry پیام تکراری نسازد.
+
+## 15. BUG-015 — خطای دیتابیس تاریخچهٔ Live به فهرست خالی تبدیل می‌شود
+
+**اولویت:** P2 — متوسط  
+**پلتفرم:** Windows و Android؛ chat.get_messages برای Voice (Live)  
+**وضعیت:** [~]  
+**ارجاع قبلی:** مرتبط با HEALTH-0101
+
+**زمینه:** اصلاح اخیر برای polling پیش از اولین turn، نبود گفتگوی Live را به آرایهٔ خالی تبدیل می‌کند که رفتار درستی است.
+
+**شکاف باقی‌مانده:** در rust/aone_host/src/history.rs هر Err از store.messages یا messages_before برای LIVE_VOICE_CONVERSATION به Vec::new() تبدیل می‌شود؛ نه فقط NotFound، بلکه SQLite I/O، corruption، permission و schema failure نیز پنهان می‌شوند.
+
+**کار لازم:** خطای storage typed شود؛ فقط نبود conversation به لیست خالی تبدیل شود و خطای واقعی با کد و telemetry امن به UI برسد.
+
+**پذیرش:** نبود conversation در شروع Live همچنان بی‌خطا باشد؛ SQLite unavailable/corrupt دیگر success-empty نشود؛ هر دو مسیر before_id و after_id تست شوند.
+
+## 16. BUG-016 — کتابخانهٔ Skills به نصب و prompt واقعی Chat/Live متصل نیست
+
+**اولویت:** P1 — زیاد  
+**پلتفرم:** Windows و Android؛ Settings، Host، Chat و Gemini Live  
+**وضعیت:** [~]
+
+**شواهد سورس:**
+- ui/packages/settings/src/domain-panels.tsx فقط skills.list، skills.is_enabled، skills.set_enabled و skills.uninstall را صدا می‌زند؛ UI مسیر نصب Skill ندارد.
+- rust/aone_host/src/skills.rs همین چهار command را register می‌کند؛ skills.install IPC ثبت نشده، با اینکه domain API در rust/aone_app/src/skills.rs قابلیت install دارد.
+- rust/aone_app/src/skills_service.rs، SkillsRuntimeService و SkillsHandle::prompt_for را با persistence در skills_enablement.json دارد، اما production bootstrap آن را register/inject نمی‌کند.
+- مسیر تولیدی rust/aone_host/src/bootstrap.rs مستقیماً SharedSkillService را می‌سازد؛ Host enablement را در skills_state.json می‌خواند/می‌نویسد.
+- call-site تولیدی prompt_for(character) در Chat/Live پیدا نشد؛ Skill فعال به prompt مدل اضافه نمی‌شود.
+- docs/SHARED_SKILLS.md نصب ZIP/folder و تزریق Skill به Chat را پشتیبانی‌شده معرفی می‌کند؛ wiring فعلی این را اثبات نمی‌کند.
+
+**اثر:** کاربر می‌تواند Skill از قبل نصب‌شده را toggle کند، اما از Settings نمی‌تواند Skill جدید نصب کند و Skill فعال نیز راهنمایی به Chat/Live نمی‌دهد. همچنین دو مسیر persistence/owner برای enablement وجود دارد.
+
+**کار لازم:** یک lifecycle owner و storage واحد؛ مسیر نصب ZIP/folder از UI تا IPC؛ تزریق prompt_for(character) به Chat و Live با سقف و برچسب untrusted؛ حفظ جداسازی capability و approval؛ اصلاح مستندات.
+
+**پذیرش:** نصب/فعال‌سازی/غیرفعال‌سازی/حذف end-to-end کار کند؛ فقط Skill شخصیت جاری و هنگام ارتباط وارد prompt شود؛ Skill هیچ مجوز ابزاری اضافه نکند؛ restart و migration بی‌اتلاف باشند.
+
+## 17. BUG-017 — Thinking Effort قرارداد عمومی ندارد و به adapterهای غیر Gemini نمی‌رسد
+
+**اولویت:** P2 — متوسط  
+**پلتفرم:** Windows و Android؛ انتخاب مدل و routeهای Provider  
+**وضعیت:** [~]  
+**ارجاع قبلی:** درخواست مالک برای اعمال Effort روی مدل‌های پشتیبانی‌شده، نه فقط Helium
+
+**شواهد:** ui/src/chat/effort-picker.js مدل‌ها را به Gemini رایگان با generateContent محدود می‌کند؛ rust/aone_host/src/model_commands.rs انتخاب را به global Gemini setter می‌فرستد؛ rust/aone_providers/src/gemini.rs فقط generationConfig.thinkingConfig را مصرف می‌کند. ModelRequest در rust/aone_chat/src/gateway.rs فقط minimal_thinking: bool دارد؛ adapterهای OpenAI-compatible و Anthropic پارامتر native متناظر ندارند.
+
+**نقص:** انتخاب Effort، قابلیت مدل و اجرای Provider قرارداد یکپارچه ندارند؛ مدل‌های خارج از فهرست پشتیبانی نمی‌شوند و state انتخابی global باید از race بین درخواست‌های هم‌زمان مصون باشد.
+
+**کار لازم:** effort به‌صورت capability اختیاری هر مدل/Provider تعریف شود؛ فقط پارامتر مستند و مجاز همان adapter ارسال شود؛ انتخاب به route واقعی هر درخواست bind شود؛ پشتیبانی‌نشدن شفاف نمایش داده شود.
+
+**پذیرش:** تست contract برای هر مدل/adapter پشتیبانی‌شده؛ مدل نامناسب پارامتر ناسازگار یا 400 نگیرد؛ تغییر Effort یک درخواست دیگر را تغییر ندهد.
+
+## 18. BUG-018 — ورود Firebase در build بدون تنظیمات همچنان قابل کلیک است
+
+**اولویت:** P2 — متوسط  
+**پلتفرم:** Android  
+**وضعیت:** [~]
+
+**شواهد سورس:**
+- android/firebase.py::_firebase_values در نبود google-services.json مقادیر خالی برمی‌گرداند؛ android/firebase_test.py عمداً build بدون Firebase را مجاز می‌داند.
+- ui/src/pages/SettingsPage.jsx در همهٔ buildهای Android، AndroidFirebaseAccount را mount می‌کند و وضعیت پیکربندی را نمی‌سنجد.
+- android/KiraNative.kt::initializeFirebaseAuth با مقادیر خالی بی‌صدا return می‌کند؛ ولی ویجت دکمهٔ Continue with Google را نمایش می‌دهد. کلیک، beginFirebaseGoogleSignIn را اجرا می‌کند و خطای «Firebase Google sign-in is not configured» می‌گیرد.
+- firebase.py نبود OAuth web client با client_type=3 را build-time error نمی‌کند؛ Kotlin بعداً به‌خاطر FIREBASE_WEB_CLIENT_ID خالی ورود را رد می‌کند.
+
+**اثر:** در build بدون Firebase، Settings قابلیتی را قابل استفاده جلوه می‌دهد که از ابتدا پیکربندی نشده؛ خطا فقط پس از کلیک معلوم می‌شود.
+
+**کار لازم:** optional بودن Firebase در build/UI صریح شود؛ کنترل ورود در حالت unconfigured قابل کلیک نباشد؛ اگر Firebase فعال اعلام شده، Android client، project/app IDs و OAuth web client پیش از build اعتبارسنجی شوند. هیچ credential یا API key در log/artifact چاپ نشود.
+
+**پذیرش:** build بدون config یا با OAuth ناقص وضعیت «Firebase پیکربندی نشده» بدهد؛ build معتبر ورود و current-user restoration را روی Android تست کند؛ تست Python و UI/native برای unconfigured اضافه شود.
