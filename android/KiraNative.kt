@@ -129,6 +129,7 @@ abstract class KiraActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     speechWebView = webView
+    dispatchFirebaseUser(firebaseAuth?.currentUser)
     KiraService.setStatusListener { type, message -> dispatchLive(type, message) }
     webView.addJavascriptInterface(object {
       @JavascriptInterface
