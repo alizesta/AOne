@@ -8,15 +8,15 @@ import unittest
 from firebase import ANDROID_APPLICATION_ID, FIREBASE_DEPENDENCIES, configure_firebase
 
 
-GRADLE = f"""plugins {
+GRADLE = """plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
 android {
-    namespace = "{ANDROID_APPLICATION_ID}"
+    namespace = "__ANDROID_APPLICATION_ID__"
     defaultConfig {
-        applicationId = "{ANDROID_APPLICATION_ID}"
+        applicationId = "__ANDROID_APPLICATION_ID__"
         minSdk = 26
     }
 }
@@ -24,15 +24,15 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
 }
-"""
+""".replace("__ANDROID_APPLICATION_ID__", ANDROID_APPLICATION_ID)
 
 
 def firebase_config(package_name: str = ANDROID_APPLICATION_ID) -> dict:
     return {
         "project_info": {
             "project_number": "923525907829",
-            "project_id": "kira-4b72f",
-            "storage_bucket": "kira-4b72f.firebasestorage.app",
+            "project_id": "aone-test",
+            "storage_bucket": "aone-test.firebasestorage.app",
         },
         "client": [{
             "client_info": {
