@@ -55,7 +55,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Validate and compile updater shutdown helper
         shell: pwsh
@@ -99,9 +99,9 @@ jobs:
         run: node scripts/check-architecture-links.mjs
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: "22.12.0"
+          node-version: "26.15.1"
           cache: npm
           cache-dependency-path: ui/package-lock.json
 
@@ -228,7 +228,7 @@ jobs:
 
       - name: Upload formatted desktop sources for review
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: aone-desktop-rustfmt-source
           path: |
@@ -382,7 +382,9 @@ jobs:
 
       - name: Install UI dependencies
         working-directory: ui
-        run: npm ci --no-audit --no-fund
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
 
       - name: Validate UI contracts, typecheck and test
         working-directory: ui
