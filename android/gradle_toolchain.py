@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 
-AGP_VERSION = "9.6.0"
+AGP_VERSION = "9.5.3"
 GRADLE_VERSION = "9.9.3"
 KOTLIN_VERSION = "2.5.0"
 
