@@ -28,7 +28,7 @@
     "@aone/neon-icons": "0.1.0",
     "@aone/settings": "0.1.0",
     "@aone/tokens": "0.1.0",
-    "glisse": "1.0.1",
+    "glisse": "1.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
