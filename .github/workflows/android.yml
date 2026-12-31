@@ -70,6 +70,14 @@ jobs:
           distribution: temurin
           java-version: "26"
 
+      - name: Verify stable runtime toolchain
+        shell: bash
+        run: |
+          test "$(node --version)" = "v26.15.1"
+          test "$(npm --version)" = "12.2.3"
+          test "$(python --version)" = "Python 3.15.3"
+          java --version
+
       - name: Configure preinstalled Android SDK
         shell: bash
         run: |
