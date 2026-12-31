@@ -408,6 +408,37 @@ jobs:
           npm test
           if ($LASTEXITCODE -ne 0) { throw "UI tests failed." }
 
+      - name: Upload resolved dependency lockfiles
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: aone-windows-lockfiles-${{ github.run_number }}
+          path: |
+            ui/package-lock.json
+            ui/src-tauri/Cargo.lock
+            rust/Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Commit verified Rust lockfiles
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/new-main'
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rust/Cargo.lock ui/src-tauri/Cargo.lock
+          $changed = git diff --cached --name-only
+          if ($changed) {
+            git commit -m "chore(deps): refresh Rust lockfiles [skip ci]"
+            if ($LASTEXITCODE -ne 0) { throw "Could not commit refreshed Rust lockfiles." }
+            git stash push --include-untracked -m "defer non-Rust generated lockfile changes"
+            git fetch --depth=100 origin new-main
+            git rebase origin/new-main
+            if ($LASTEXITCODE -ne 0) { throw "Could not rebase refreshed Rust lockfiles onto new-main." }
+            git push origin HEAD:new-main
+            if ($LASTEXITCODE -ne 0) { throw "Could not push refreshed Rust lockfiles." }
+          }
+
       - name: Build NSIS installer
         working-directory: ui
         env:
@@ -469,33 +500,4 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload resolved dependency lockfiles
-        if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          name: aone-windows-lockfiles-${{ github.run_number }}
-          path: |
-            ui/package-lock.json
-            ui/src-tauri/Cargo.lock
-            rust/Cargo.lock
-          if-no-files-found: error
-          retention-days: 7
 
-      - name: Commit verified Rust lockfiles
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/new-main'
-        shell: pwsh
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add rust/Cargo.lock ui/src-tauri/Cargo.lock
-          $changed = git diff --cached --name-only
-          if ($changed) {
-            git commit -m "chore(deps): refresh Rust lockfiles [skip ci]"
-            if ($LASTEXITCODE -ne 0) { throw "Could not commit refreshed Rust lockfiles." }
-            git stash push --include-untracked -m "defer non-Rust generated lockfile changes"
-            git fetch --depth=100 origin new-main
-            git rebase origin/new-main
-            if ($LASTEXITCODE -ne 0) { throw "Could not rebase refreshed Rust lockfiles onto new-main." }
-            git push origin HEAD:new-main
-            if ($LASTEXITCODE -ne 0) { throw "Could not push refreshed Rust lockfiles." }
-          }
