@@ -492,6 +492,7 @@ jobs:
           if ($changed) {
             git commit -m "chore(deps): refresh Rust lockfiles [skip ci]"
             if ($LASTEXITCODE -ne 0) { throw "Could not commit refreshed Rust lockfiles." }
+            git stash push --include-untracked -m "defer non-Rust generated lockfile changes"
             git fetch origin new-main
             git rebase origin/new-main
             if ($LASTEXITCODE -ne 0) { throw "Could not rebase refreshed Rust lockfiles onto new-main." }
