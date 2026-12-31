@@ -67,7 +67,7 @@ The Android workflow pins the compatible stable toolchain:
 - Node.js 26.15.1 with npm 12.2.3.
 - Python 3.15.3.
 - JDK 27, supported by the upgraded Gradle 9.9.3 wrapper.
-- Android SDK platform 37.0, Build Tools 37.0.0, and NDK 28.2.13676358.
+- Android SDK platform 37.0, Build Tools 37.0.0, and NDK 30.0.16248370.
 - Android Gradle Plugin 9.6.0, Gradle 9.9.3, and Kotlin Gradle Plugin 2.5.0.
 - Firebase BoM 35.3.0, AndroidX Credentials 1.6.0, and Google Identity 1.2.1.
 
