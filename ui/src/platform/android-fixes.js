@@ -141,7 +141,10 @@ export function installAndroidFixes(doc = document) {
     if (sidebarButton) {
       const section = sidebarButton.getAttribute("data-settings-section");
       // Memory and Voice are full pages, but Back still returns to the Settings menu.
-      if (section === "memories" || section === "voice") return;
+      if (section === "memories" || section === "voice") {
+        closeSection();
+        return;
+      }
       root.classList.add("aone-settings-detail");
       one(".aone-settings-wrap")?.scrollTo(0, 0);
       return;

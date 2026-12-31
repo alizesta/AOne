@@ -21,3 +21,7 @@ test("Android Back from Voice returns to the Settings home", () => {
 test("the app root delegates Back to Tauri's default exit behavior", () => {
   assert.equal(resolveAndroidBackAction(), "delegate");
 });
+
+test("Memory route takes precedence over a stale Settings-detail marker", () => {
+  assert.equal(resolveAndroidBackAction({ memoryPage: true, settingsDetail: true }), "open-settings");
+});
