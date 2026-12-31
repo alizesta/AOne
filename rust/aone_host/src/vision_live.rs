@@ -1036,6 +1036,19 @@ fn register<A: SettingsAuthorizer + 'static>(
         }))?;
     }
 
+    // The command is part of the one contract, so desktop hosts answer it too.
+    #[cfg(not(target_os = "android"))]
+    dispatcher.register(
+        "vision.android_frame",
+        Box::new(|_| {
+            Err(IpcError::new(
+                "unsupported_platform",
+                "Camera frames are accepted on Android only.",
+                false,
+            ))
+        }),
+    )?;
+
     let list_library_dir = data_dir.join("library").join("screenshots");
     dispatcher.register("library.list_screenshots", Box::new(move |_| list_screenshots(&list_library_dir)))?;
 
