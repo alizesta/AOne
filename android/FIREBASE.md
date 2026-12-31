@@ -11,7 +11,7 @@ new Android app inside it.
 2. Add an Android app with package name exactly com.kira.app.
 3. Register the SHA-1 and SHA-256 fingerprints of the Avan Release signing certificate.
    The certificate is the same one used by the Android APK workflow; obtain its
-   fingerprints with keytool -list -v -keystore <release-keystore> -alias <alias>.
+   fingerprints with keytool -list -v -keystore <release-keystore> -alias <alias>.\n   The Android Actions log also prints the active Release certificate SHA-1 and SHA-256.
 4. In Authentication → Sign-in method, enable **Google** and set the support email.
 5. Download the google-services.json for the newly registered com.kira.app app.
    It must include a Web OAuth client (oauth_client with client_type: 3) for
