@@ -387,6 +387,9 @@ jobs:
       - name: Test Tauri desktop Host bridge and bounded dispatch pool
         run: cargo test --manifest-path ui/src-tauri/Cargo.toml --locked --bin aone-desktop -- --test-threads=1 --nocapture
 
+      - name: Upgrade npm CLI
+        run: npm install --global npm@12.2.3
+
       - name: Install UI dependencies
         working-directory: ui
         run: |
