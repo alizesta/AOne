@@ -3,8 +3,8 @@
 این فایل فقط باگ‌هایی را نگه می‌دارد که هنوز پیاده‌سازی، بررسی فنی یا آزمون لازم دارند. موارد تکمیل‌شده حذف می‌شوند؛ مواردی که فقط پذیرش مالک باقی دارند با وضعیت `[a]` مشخص می‌شوند.
 
 **آخرین بازبینی:** 2027-01-01  
-**HEAD مبنا:** `770e0c57a5000189baae60ac3fe23e42c0196b9a` (`new-main`).  
-**CI مبنا:** Android APK، Eye Vision Runtime روی Windows/Linux، Gemini Provider، IPC و Emotion Persistence برای این HEAD موفق‌اند؛ Windows Installer هنگام بازبینی هنوز در انتظار بود. موفقیت CI به معنی پذیرش سخت‌افزار واقعی نیست.
+**HEAD فعلی مستندات:** `f5059d1ec79220aa6dc7b36a892b7525bd6957e5` (`new-main`؛ تغییرات اخیر مستنداتی‌اند).  
+**HEAD مبنای شواهد اجرایی:** `f5059d1ec79220aa6dc7b36a892b7525bd6957e5`؛ در این commit هشت بررسی CI موفق‌اند (Android APK، Eye Vision Runtime، Gemini Provider Reliability، Desktop Pointer Regression، Emotion Persistence، IPC، Secret Lifecycle و BUG-044) و Windows Desktop Installer هنگام آخرین مشاهده Pending بود. برای HEAD مستندات، CI اجرایی تازه‌ای گزارش نشده است. موفقیت CI به معنی پذیرش سخت‌افزار واقعی نیست.
 
 **راهنمای وضعیت:** `[~]` کار فنی/تستی باقی است · `[a]` فقط پذیرش مالک باقی است.  
 **اولویت:** P0 بحرانی · P1 زیاد · P2 متوسط. شماره‌های این فایل از ۱ شروع شده‌اند؛ شناسه‌های قبلی در هر مورد برای حفظ ارجاع اسناد دیگر آمده‌اند.
@@ -29,34 +29,29 @@
 
 ---
 
-## 1. BUG-001 — هویت و شخصیت Avan در Chat و Live
+## 1. BUG-001 — جداسازی هویت محصول AOne از شخصیت مکالمه‌ای Avan
 
 **اولویت:** P0 — بحرانی  
-**پلتفرم:** Windows و Android؛ تمام مسیرهای Chat و Gemini Live  
+**پلتفرم:** Windows و Android؛ مسیرهای Chat و Gemini Live  
 **وضعیت:** [~]  
 **ارجاع قبلی:** مورد مستقل جدید
 
-**رفتار گزارش‌شده:** آوان مرتب خودش را «مدل هوش مصنوعی» معرفی می‌کند و در شخصیت مورد انتظارش باقی نمی‌ماند.
+**رفتار گزارش‌شده:** Avan در مکالمه گاهی به‌جای معرفی طبیعی با نام و شخصیت مورد انتظار، خودش را با نام AOne یا به‌عنوان یک مدل/دستیار عمومی معرفی می‌کند.
 
-**شواهد سورس:** پروفایل canonical هنوز شناسهٔ `kira` و نام `AOne` دارد؛ system prompt با `You are AOne` شروع می‌شود. لایهٔ identity نیز فقط `kira` را می‌پذیرد. بنابراین نام محصول، پروفایل ذخیره‌شده، شناسهٔ Host و شخصیت مورد انتظار Avan یکپارچه نیستند.
-- `rust/aone_app/src/character_profile_bootstrap.rs`
-- `rust/aone_app/src/character_profiles.rs`
-- `rust/aone_host/src/identity.rs`
+**اصلاح در تشخیص:** نام محصول **AOne** و شناسهٔ فنی قدیمی `kira` به‌خودی‌خود باگ نیستند و نباید برای رفع این مورد تغییر یا حذف شوند. مشکل، قاطی‌شدن برند محصول با نام شخصیت مکالمه‌ای است: پروفایل canonical در `rust/aone_app/src/character_profile_bootstrap.rs` نام AOne و دستور «You are AOne» را seed می‌کند و می‌گوید تنها هویت محصول AOne است؛ مسیر Chat از همین پروفایل prompt می‌سازد و مسیر Live نیز در `rust/aone_host/src/device.rs` نام و system prompt همان پروفایل را به Gemini می‌دهد. در مقابل، UI تنظیمات در `ui/src/SettingsSidebar.jsx` برچسب AVAN را نشان می‌دهد. این یعنی نام شخصیت در UI و prompt مکالمه‌ای یک قرارداد واحد ندارند.
 
 **کار لازم:**
-- یک منبع canonical برای هویت Avan تعیین شود و bootstrap، profile store، session identity، Chat و Live همگی همان را مصرف کنند.
-- دستور شخصیت باید معرفی طبیعی و اول‌شخص Avan را تثبیت کند؛ در پاسخ عادی به «تو کی هستی؟» نام مدل، شرکت یا توضیح فنیِ «من یک مدل زبانی هستم» را بی‌دلیل جایگزین هویت مکالمه‌ای نکند.
-- صداقت حفظ شود: اگر کاربر مستقیماً دربارهٔ ماهیت فنی یا مدل سؤال کرد، پاسخ نباید ادعای انسان یا موجود فیزیکی بودن کند.
-- هیچ prompt قدیمی یا profile ذخیره‌شده نباید بی‌صدا هویت جدید را override کند.
-- رفتار Chat و Live باید از یک قرارداد هویتی مشترک استفاده کند.
+- هویت‌ها تفکیک و در یک قرارداد مشترک ثبت شوند: نام محصول/اپ **AOne** باقی بماند؛ نامی که شخصیت هنگام مکالمه با آن خود را معرفی می‌کند **Avan** باشد.
+- شناسهٔ ذخیره‌شدهٔ `kira`، کلیدهای دیتابیس، session scope و داده‌های قدیمی حفظ شوند؛ تغییر نام شخصیت نباید migration مخرب یا شکستن داده‌های موجود ایجاد کند.
+- Chat و Live از یک منبع canonical برای نام مکالمه‌ای، توصیف، لحن و دستور شخصیت استفاده کنند؛ تنظیمات و fallback نیز نباید دوباره AOne را به‌عنوان نام شخصیت تزریق کنند.
+- معرفی عادی نباید بی‌دلیل به «من یک مدل هوش مصنوعی هستم» منحرف شود؛ اگر کاربر مستقیماً دربارهٔ ماهیت فنی سؤال کرد، پاسخ همچنان صادقانه باشد و ادعای انسان‌بودن نکند.
+- پروفایل قدیمی یا تنظیمات ذخیره‌شده نباید بی‌صدا قرارداد جدید را override کنند.
 
 **پذیرش:**
-- پرسش «تو کی هستی؟» و معادل انگلیسی آن در گفتگوی تازه و موجود، نام و هویت Avan را طبیعی و ثابت برگرداند.
-- شروع Live، reconnect و تغییر conversation باعث برگشت نام AOne/Kira یا معرفی بی‌مورد به‌عنوان مدل نشود.
-- migration پروفایل‌های موجود، داده‌ها و گفتگوهای ذخیره‌شده را خراب نکند.
-- تست‌های prompt assembly، identity/session و regression فارسی/انگلیسی اضافه شوند.
-
----
+- پرسش «تو کی هستی؟» و معادل انگلیسی در Chat و Live، با پروفایل تازه و موجود، نام Avan را طبیعی و یکسان برگرداند؛ برند اپ همچنان AOne بماند.
+- شروع Live، reconnect، تغییر conversation و راه‌اندازی مجدد به معرفی AOne/Kira به‌عنوان نام شخصیت مکالمه‌ای برنگردد.
+- migration پروفایل‌های موجود، شناسهٔ `kira`، گفتگوها و حافظه را حفظ کند.
+- تست‌های prompt assembly، profile migration و regression فارسی/انگلیسی برای Chat و Live اضافه شوند.
 
 ## 2. BUG-002 — ناپایداری نشست Gemini Live و بازیابی اتصال
 
@@ -68,7 +63,7 @@
 **رفتار گزارش‌شده:** Live مرتب قطع و دوباره متصل می‌شود؛ شروع، ادامه یا پایان نشست قابل اتکا نیست.
 
 **شواهد سورس:**
-- مدل اصلی در `rust/aone_host/src/voice_live.rs` برابر `gemini-4-live` است و `gemini-live-1` و `gemini-3.8-live` در زنجیرهٔ fallback قرار دارند؛ این تنظیم باید با تصمیم نهایی مالک دربارهٔ مدل اصلی Live تطبیق داده شود.
+- در `rust/aone_host/src/device.rs` تابع `configured_live_model` مقدار پیش‌فرض را `gemini-4-live` می‌گذارد و حتی مقدار صریح `gemini-live-1` یا `gemini-3.8-live` را به `gemini-4-live` تبدیل می‌کند. `rust/aone_host/src/voice_live.rs` نیز زنجیرهٔ startup را 4 → 1 → 3.8 می‌چیند. تست‌های `device.rs` و `voice_live_tests.rs` همین رفتار را تثبیت کرده‌اند. در عین حال comment بالای config در `device.rs` می‌گوید Live 1 مدل اصلی است؛ comment و رفتار واقعی با هم تناقض دارند. این رفتار با انتخاب قبلی مالک برای `gemini-live-1` به‌عنوان مدل اصلی سازگار نیست.
 - کل بودجهٔ startup برابر ۷۵ ثانیه است.
 - transport پس از حداکثر ۵ تلاش reconnect، خطای نهایی می‌دهد.
 - reconnect، session resumption و fallback در `rust/aone_voice_live_bridge/src/transport.rs` انجام می‌شوند.
@@ -79,7 +74,8 @@
 - trace هر نشست با شناسهٔ یکتا ثبت شود: مدل، key slot بدون افشای secret، مرحلهٔ handshake، setup، resume، علت disconnect، تعداد تلاش، backoff و نتیجهٔ نهایی.
 - خطاهای fatal از retryable و quota از قطع موقت به‌طور دقیق تفکیک شوند.
 - lifecycle نشست واحد بماند؛ start تکراری، stop هم‌زمان، reconnect و لغو startup نباید چند مالک یا چند نشست موازی بسازند.
-- زنجیرهٔ مدل اصلی و fallback مطابق تنظیم صریح مالک باشد؛ تغییر مدل وسط نشست فقط با سیاست مشخص انجام شود.
+- `gemini-live-1` به‌عنوان مدل اصلی مورد انتظار حفظ شود و فقط پس از شکست handshake، fallbackهای صریحاً تأییدشده امتحان شوند؛ انتخاب صریح کاربر نباید بی‌صدا به 4 بازنویسی شود. commentها، مقدار پیش‌فرض Settings، normalization و تست‌ها باید یک رفتار واحد را تعریف کنند.
+- تغییر مدل وسط نشست فقط با سیاست مشخص انجام شود.
 - پس از پایان retry، وضعیت نهایی به UI برسد و UI حالت Active کاذب نشان ندهد.
 - قطع و وصل transport نباید transcript، پاسخ نیمه‌تمام، ابزارهای در حال اجرا یا صوت قدیمی را به نشست تازه نشت دهد.
 
@@ -103,6 +99,8 @@
 - `ui/src/platform/android-vision.js`
 
 **ریسک:** فریم دیررسِ اجرای قبلی با شناسهٔ ثابت شخصیت، از نظر session check به‌سادگی از اجرای تازه قابل تفکیک نیست.
+
+**هماهنگی با Tracker:** بخش اجرای Camera/Vision با `LIVE-3` و `ANDROID-PRIVACY` در `PROJECT_TRACKER.md` هم‌پوشانی دارد و آن تسک‌ها هنگام این بازبینی به عامل دیگری واگذار شده‌اند؛ این مورد باید به همان اجرای مشترک وصل شود، نه اینکه پیاده‌سازی موازی ایجاد کند.
 
 **کار لازم:**
 - هنگام هر start موفق یک run/session token تصادفی و محدود تولید شود؛ character ID فقط scope هویتی بماند.
@@ -132,6 +130,8 @@
 - `android-vision.js` در واکنش به `paused` یا hidden شدن document، `stopForBackground()` را اجرا می‌کند.
 - `stopForBackground()` دوربین، `vision.stop_live` و `vision.set_eye_enabled(false)` را اجرا می‌کند.
 - مسیر متناظر برای reconcile و راه‌اندازی مجدد Vision هنگام برگشت Activity به foreground در همین ماژول دیده نمی‌شود.
+
+**هماهنگی با Tracker:** lifecycle دوربین و سیاست توقف/بازگشت در پس‌زمینه با `ANDROID-PRIVACY` موجود در `PROJECT_TRACKER.md` هم‌پوشانی دارد و در زمان این بازبینی در اختیار عامل دیگری است؛ اجرای موازی نسازید.
 
 **کار لازم:**
 - وضعیت Camera، Eye Mode، Vision Controller و Gemini Live از یک state machine مشخص پیروی کند؛ هرکدام نباید مستقل از دیگری Active/Stopped اعلام شوند.
@@ -217,23 +217,27 @@
 
 ---
 
-## 8. BUG-008 — عنوان خودکار موضوعی گفتگو
+## 8. BUG-008 — ذخیره‌نشدن عنوان خودکار گفتگو در دیتابیس
 
 **اولویت:** P1 — زیاد  
 **پلتفرم:** Windows و Android  
 **وضعیت:** [~]  
 **ارجاع قبلی:** BUG-124
 
-**وضعیت:** عنوان اولیه از اولین پیام معنادار کاربر ساخته می‌شود و عنوان دستی حفظ می‌شود؛ تست پایه موجود است.
+**رفتار قطعی در سورس:** وقتی کاربر اولین پیام را می‌فرستد، `ui/src/chat/ChatWorkspace.jsx` گفتگوی تازه را با `chat.create_conversation` و بدون `title` می‌سازد. Host در `rust/aone_host/src/history.rs` عنوان خالی را می‌پذیرد و `rust/aone_host/src/sqlite_store/conversations.rs` همان عنوان خالی را در SQLite ذخیره می‌کند. سپس UI عنوانی کوتاه از متن پیام را فقط در state محلی React قرار می‌دهد؛ مسیر خودکار `chat.update_conversation` وجود ندارد و آن IPC فقط برای تغییرنام دستی و pin استفاده شده است. پس از refresh، بازکردن دوبارهٔ گفتگو یا restart، عنوان محلی از بین می‌رود و UI عنوان جایگزین «گفتگو/Conversation» نشان می‌دهد.
 
-**باقی‌مانده:**
-- عنوان باید موضوع شکل‌گرفتهٔ گفتگو را بهتر بازتاب دهد و با اطلاعات موجود اصلاح شود؛ بدون API call اضافه در هر پیام.
-- متن گفتگو دادهٔ غیرقابل‌اعتماد است، نه دستور.
-- زبان عنوان با زبان خود گفتگو هماهنگ باشد.
+**کار لازم:**
+- بعد از ثبت موفق اولین پیام معنادار، عنوان کوتاه موضوعی را از همان متن موجود بساز و از مسیر Host آن را در SQLite ذخیره کن؛ برای این کار درخواست مدل اضافه نفرست.
+- عنوان موقت UI فقط تا زمان تأیید Host موقت بماند؛ خطای persist باید قابل retry و قابل مشاهده باشد.
+- عنوان دستی را از عنوان خودکار متمایز کن؛ بعد از ویرایش دستی، به‌روزرسانی خودکار نباید آن را overwrite کند.
+- اگر پیام اول فقط پیوست یا متن بسیار کوتاه/بی‌معنا بود، fallback پایدار و قابل‌فهم داشته باش؛ عنوان خالی ذخیره نشود.
+- عنوان با زبان پیام هماهنگ، کوتاه، بدون newline و محدود به اندازهٔ دیتابیس باشد.
 
-**معیار بستن:** گفتگوی تازه عنوان کوتاه و مرتبط بگیرد؛ عنوان پس از Restart بماند؛ عنوان دستی overwrite نشود؛ شکست تولید عنوان موجب قفل UI یا عنوان خالی دائمی نشود.
-
----
+**پذیرش:**
+- عنوان پس از ارسال پیام، refresh فهرست، بستن و بازکردن اپ و restart همچنان باقی بماند.
+- عنوان موضوعی از متن واقعی همان گفتگو ساخته شود، نه از پاسخ حدسی یا دادهٔ گفتگوی دیگر.
+- تغییرنام دستی پایدار بماند و هرگز با عنوان خودکار جایگزین نشود.
+- تست UI، IPC/Host و persistence برای پیام فارسی، انگلیسی، پیام کوتاه، پیوست‌محور و شکست ذخیره‌سازی اضافه شوند.
 
 ## 9. BUG-009 — کندی، بسته‌شدن درخواست و تشخیص علت بدون شاهد
 
@@ -255,25 +259,35 @@
 
 ---
 
-## 10. BUG-010 — بازیابی معنایی، مقیاس و مهلت Memory
+## 10. BUG-010 — Memory معنایی در مسیر واقعی Chat/Live متصل نیست و ساخت context اسکن گسترده دارد
 
 **اولویت:** P1 — زیاد  
-**پلتفرم:** Windows و Android؛ Chat و Live  
+**پلتفرم:** Windows و Android؛ Chat و Gemini Live  
 **وضعیت:** [~]  
 **ارجاع قبلی:** BUG-128
 
-**وضعیت تأییدشده در سورسِ بررسی‌شده:** مسیر Chat، `build_block` را با `query_vector=None` فراخوانی می‌کند و `retrieve_with_embedding` فقط در تست‌ها دیده شده است. مسیر ساخت context تا ۱۰هزار Fact و Summary می‌خواند؛ مهلت ۲۵ میلی‌ثانیه فقط برای flush است، نه کل ساخت context.
+**شواهد اجرایی بررسی عمیق:**
+- `rust/aone_app/src/memory_emotion/memory.rs` متد `build_context` را با `prompt::build_block` اجرا می‌کند؛ این مسیر retrieval برداری را فراخوانی نمی‌کند.
+- متد جداگانهٔ `retrieve_with_embedding` در همان ماژول وجود دارد و از `EmbeddingPurpose::Query` و `retrieve_hybrid` استفاده می‌کند، اما در مسیر تولید context چت فراخوانی نمی‌شود.
+- `rust/aone_host/src/bootstrap.rs` سرویس production را با `MemoryEmotionServices::new_with_legacy_files` می‌سازد؛ binding اختیاری embedding را تزریق نمی‌کند. تست‌های embedding در `rust/aone_app/src/memory_emotion.rs` از constructor جداگانهٔ `new_with_legacy_files_and_embedding` استفاده می‌کنند و به‌تنهایی اتصال production را اثبات نمی‌کنند.
+- مسیر Chat، `memory.build_context(..., Some(user_text), ...)` را صدا می‌زند، اما در نهایت همان مسیر lexical را اجرا می‌کند. مسیر Live در `bootstrap.rs` از `build_context(..., None, ...)` استفاده می‌کند؛ در نتیجه query موضوعی برای انتخاب خاطرات مرتبط نمی‌دهد.
+- `rust/memory_engine/src/prompt/build.rs` برای ساخت prompt تا ۱۰٬۰۰۰ Fact و ۱۰٬۰۰۰ Summary را از Store می‌خواند. بنابراین سقف top-k در retrieval مستقل، full-scan ساخت context را برطرف نکرده است.
+- مهلت ۲۵ میلی‌ثانیه‌ای موجود مربوط به flush مشاهده‌هاست، نه کل retrieval و ساخت context؛ برای کل مسیر build_context deadline/cancellation سراسری دیده نمی‌شود.
 
-**باقی‌مانده:**
-- embedding به Chat و Live متصل شود؛ نبود، timeout یا ناسازگاری نسخه fallback قطعی lexical داشته باشد.
-- بازیابی top-k و index-backed جایگزین full scan شود؛ identity facts از اطلاعات موضوعی جدا بمانند.
-- کل مسیر deadline و cancellation داشته باشد، بدون ازدست‌رفتن observationهای لازم.
-- تست semantic، fallback، شخصیت اشتباه، version mismatch و timeout.
-- benchmark با ۱هزار، ۱۰هزار و ۱۰۰هزار رکورد روی Windows همراه commit SHA ثبت شود.
+**کار لازم:**
+- مسیر production برای هر شخصیت به embedding provider معتبر و قرارداد model/index version متصل شود؛ نبود، timeout، شکست provider یا ناسازگاری نسخه باید به fallback lexical محدود و قابل ردیابی منتهی شود.
+- Chat و Live هر دو query واقعی پیام/گفتار جاری را به retrieval بدهند؛ Live نباید بدون دلیل کل حافظه را به‌عنوان context عمومی وارد کند.
+- retrieval معنایی/lexical hybrid به‌صورت candidate-based و top-k در مسیر build context مصرف شود؛ خواندن کل ۱۰٬۰۰۰ رکورد در هر پیام حذف یا به کار نگهداریِ خارج از مسیر latency منتقل شود.
+- deadline و cancellation از مرز Chat/Live تا embedding، retrieval، ranking و prompt assembly امتداد یابد؛ provider یا worker کند نباید پاسخ را بی‌نهایت معطل کند.
+- facts هویتی، داده‌های زمانی منقضی‌شده و خاطرات نامرتبط از محتوای موضوعی جدا شوند؛ دادهٔ یک شخصیت به شخصیت دیگر نشت نکند.
+- benchmark روی ۱هزار، ۱۰هزار و ۱۰۰هزار Fact برای حالت lexical، hybrid، provider unavailable و deadline-expired روی Windows ثبت شود.
 
-**معیار بستن:** Chat/Live واقعاً hybrid retrieval مصرف کنند؛ full scan حذف شود؛ هزینه با top-k متناسب بماند و benchmark ثبت شده باشد.
-
----
+**پذیرش:**
+- trace یک درخواست واقعی Chat و یک نشست Live نشان دهد هر دو query-aware retrieval را از مسیر production مصرف می‌کنند.
+- تست production wiring ثابت کند embedding provider در startup واقعی تزریق شده است؛ تست isolated یک constructor به‌تنهایی کافی نیست.
+- با قطع یا timeout سرویس embedding، پاسخ با fallback lexical در deadline باقی بماند.
+- هیچ full scan حجیم در مسیر synchronous هر پیام باقی نماند؛ benchmark و بودجهٔ زمانی ثبت شده باشد.
+- تست‌های semantic relevance، identity pinning، expiry، isolation، version mismatch، cancellation و 100k-record regression موفق باشند.
 
 ## 11. BUG-011 — پذیرش نهایی ناوبری Settings و Back در Android
 
