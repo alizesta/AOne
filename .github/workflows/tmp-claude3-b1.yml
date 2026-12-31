@@ -1,0 +1,106 @@
+name: tmp claude3 batch1
+on:
+  push:
+    branches: [new-main]
+    paths: [".github/workflows/tmp-claude3-b1.yml"]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: patch
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          def sub(path, old, new):
+              p = pathlib.Path(path); s = p.read_text(encoding="utf-8")
+              assert s.count(old) == 1, (path, old)
+              p.write_text(s.replace(old, new), encoding="utf-8")
+          def append(path, text):
+              p = pathlib.Path(path)
+              p.write_text(p.read_text(encoding="utf-8").rstrip("\n") + text, encoding="utf-8")
+
+          append("ui/src/chat/conversation-contract.js",
+              '\n\n// A reply belongs to the conversation that started it; other conversations show neither its text nor Stop (BUG-123).\n'
+              'export function streamView(runConversation, activeConversation, streamingText) {\n'
+              '  const viewingRun = !runConversation || runConversation === activeConversation;\n'
+              '  return { viewingRun, shownStreamingText: viewingRun ? streamingText : "" };\n'
+              '}\n')
+          W = "ui/src/chat/ChatWorkspace.jsx"
+          sub(W, '  const viewingRun = !runConversation || runConversation === activeConversationId;\n  const shownStreamingText = viewingRun ? streamingText : "";\n',
+                 '  const { viewingRun, shownStreamingText } = streamView(runConversation, activeConversationId, streamingText);\n')
+          m = re.search(r'import \{([^}]*)\} from "\./conversation-contract\.js";', pathlib.Path(W).read_text(encoding="utf-8"))
+          sub(W, m.group(0), 'import {' + m.group(1).rstrip() + ', streamView } from "./conversation-contract.js";')
+          X = "ui/src/chat/conversation-contract.test.js"
+          sub(X, 'import { isConversationUpdateAck, transcriptFromExport }', 'import { isConversationUpdateAck, streamView, transcriptFromExport }')
+          append(X,
+              '\n\ntest("switching during a stream keeps the reply in its own conversation, and cancel leaves none", () => {\n'
+              '  assert.deepEqual(streamView("c1", "c1", "partial"), { viewingRun: true, shownStreamingText: "partial" });\n'
+              '  assert.deepEqual(streamView("c1", "c2", "partial"), { viewingRun: false, shownStreamingText: "" });\n'
+              '  assert.deepEqual(streamView("c1", "c1", "partial more"), { viewingRun: true, shownStreamingText: "partial more" });\n'
+              '  // After cancel or completion the run and its buffer are both cleared.\n'
+              '  assert.deepEqual(streamView("", "c2", ""), { viewingRun: true, shownStreamingText: "" });\n'
+              '});\n')
+
+          def load(n): return pathlib.Path(n).read_text(encoding="utf-8").split("\n")
+          def save(n, L): pathlib.Path(n).write_text("\n".join(L), encoding="utf-8")
+          def one(L, prefix):
+              hits = [i for i, l in enumerate(L) if l.startswith(prefix)]
+              assert len(hits) == 1, (prefix, len(hits))
+              return hits[0]
+
+          T = load("PROJECT_TRACKER.md")
+          for prefix in ("- [~] **ANDROID-TOOLCHAIN", "- [~] **ANDROID-PACKAGE-ID", "- [a] **ANDROID-UX",
+                         "- [~] **ANDROID-BUILD-INPUT", "- [a] **ANDROID-UI"):
+              del T[one(T, prefix)]
+          i = one(T, "  - [ ] **M1 ")
+          T[i] = T[i].replace("[ ]", "[x]", 1) + " **انجام شد (کلاود ۳):** مقایسهٔ دو رپو در M2 تا M4 انجام شد و سورس Android و PC اکنون در همین مخزن است."
+          save("PROJECT_TRACKER.md", T)
+
+          B = load("Bugsbunny.md")
+          for bug in ("BUG-120", "BUG-123", "BUG-126"):
+              del B[one(B, "| %s |" % bug)]
+              start = one(B, "## %s " % bug)
+              end = next(j for j in range(start + 1, len(B)) if B[j].startswith("## ") or B[j] == "---")
+              del B[start:end]
+          save("Bugsbunny.md", B)
+
+          L = load("LOCAL_TESTER.md")
+          i = one(L, "| OPT-094 |")
+          L[i + 1:i + 1] = [
+              "| BUG-120 | ذخیره و بازیابی حافظه بین گفتگوها | 8.1–8.5، 8.7 |",
+              "| BUG-123 | تعویض گفتگو هنگام تولید پاسخ | 3.1 |",
+              "| BUG-126 | Effort در درخواست واقعی | 3.10 |",
+              "",
+              "## منتظر تست روی گوشی Android",
+              "",
+              "| مورد | موضوع | بررسی |",
+              "|---|---|---|",
+              "| ANDROID-UX | منوی گفتگوها و تنظیمات | منو با سوایپ به چپ بسته شود؛ تب میانبرها دیده نشود. |",
+              "| ANDROID-BUILD-INPUT | شمارهٔ بیلد و Enter | عدد Run در تنظیمات ← راهنما و درباره ← Updates دیده شود؛ Enter فقط خط جدید بسازد. |",
+              "| ANDROID-UI | صفحهٔ گفتگو | ردیف‌ها و دکمه‌ها هم‌تراز و سوایپ روان باشد؛ پرداخت بیشتر ظاهر فقط با بازخورد مالک. |",
+          ]
+          save("LOCAL_TESTER.md", L)
+          PY
+      - name: verify
+        working-directory: ui
+        run: |
+          npm ci --silent
+          npm test
+          npm run typecheck
+      - name: commit
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PROJECT_TRACKER.md Bugsbunny.md LOCAL_TESTER.md ui/src/chat
+          git rm -q .github/workflows/tmp-claude3-b1.yml || true
+          git commit -m "test(chat): pin stream view across conversation switches (BUG-123); tidy ledgers (Claude 3)" || exit 1
+          git pull --rebase origin new-main
+          git push origin HEAD:new-main
