@@ -56,6 +56,9 @@ jobs:
           cache: npm
           cache-dependency-path: ui/package-lock.json
 
+      - name: Upgrade npm CLI
+        run: npm install --global npm@12.2.3
+
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
