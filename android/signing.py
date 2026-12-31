@@ -183,6 +183,7 @@ def configure_release_signing(app_dir: pathlib.Path) -> None:
         ) from error
 
     actual = hashlib.sha256(exported).hexdigest().upper()
+    actual_sha1 = hashlib.sha1(exported).hexdigest().upper()
     expected = re.sub(r"[^0-9A-Fa-f]", "", values["AVAN_RELEASE_CERT_SHA256"]).upper()
     if not re.fullmatch(r"[0-9A-F]{64}", expected):
         raise RuntimeError("AVAN_RELEASE_CERT_SHA256 must contain a SHA-256 fingerprint")
@@ -207,4 +208,4 @@ def configure_release_signing(app_dir: pathlib.Path) -> None:
     if not gradle_path.is_file():
         raise RuntimeError(f"Generated Android app Gradle file is missing: {gradle_path}")
     patch_gradle_signing(gradle_path)
-    print(f"[Android] Avan Release signing configured; certificate SHA-256={actual}")
+    print(f"[Android] Avan Release certificate SHA-1={actual_sha1} SHA-256={actual}")
