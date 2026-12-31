@@ -55,9 +55,9 @@ build, but Google account sign-in reports that Firebase is not configured.
 
 ## Validation
 
-python -m unittest discover -s android -p "*_test.py" -v tests the Gradle
-configuration helper, including rejection of configs registered for the historical
-`ai.kira.mobile` and previous `com.kira.app` package IDs.
+`python -m unittest discover -s android -p "*_test.py" -v` tests Android preparation,
+Firebase dependency pins, generated Gradle/Kotlin toolchain patching, and signing
+configuration, including rejection of historical package IDs.
 
 ## Stable Android build toolchain
 
