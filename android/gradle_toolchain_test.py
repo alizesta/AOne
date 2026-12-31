@@ -11,24 +11,51 @@ from gradle_toolchain import (
 
 
 class GeneratedAndroidToolchainTests(unittest.TestCase):
-    def test_patches_agp_gradle_and_kotlin_versions(self):
+    def test_patches_tauri_cli_buildscript_and_wrapper_versions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            (project / "gradle" / "wrapper").mkdir(parents=True)
+            (project / "build.gradle.kts").write_text(
+                'buildscript {\n'
+                '    dependencies {\n'
+                '        classpath("com.android.tools.build:gradle:9.5.2")\n'
+                '        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10")\n'
+                '    }\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            wrapper = project / "gradle" / "wrapper" / "gradle-wrapper.properties"
+            wrapper.write_text(
+                'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.2-bin.zip\n',
+                encoding="utf-8",
+            )
+
+            changed = patch_generated_android_toolchain(project)
+
+            self.assertEqual(changed, {"agp": 1, "kotlin": 1, "gradle": 1})
+            build_file = (project / "build.gradle.kts").read_text(encoding="utf-8")
+            self.assertIn(f"com.android.tools.build:gradle:{AGP_VERSION}", build_file)
+            self.assertIn(f"org.jetbrains.kotlin:kotlin-gradle-plugin:{KOTLIN_VERSION}", build_file)
+            self.assertIn(f"gradle-{GRADLE_VERSION}-bin.zip", wrapper.read_text(encoding="utf-8"))
+
+    def test_patches_plugin_dsl_and_version_catalog_templates(self):
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
             (project / "gradle").mkdir()
             (project / "gradle" / "wrapper").mkdir()
             (project / "build.gradle.kts").write_text(
                 'plugins {\n'
-                '    id("com.android.application") version "9.6.0" apply false\n'
-                '    id("org.jetbrains.kotlin.android") version "2.5.0" apply false\n'
+                '    id("com.android.application") version "9.5.2" apply false\n'
+                '    id("org.jetbrains.kotlin.android") version "2.2.10" apply false\n'
                 '}\n',
                 encoding="utf-8",
             )
             (project / "gradle" / "libs.versions.toml").write_text(
-                '[versions]\nagp = "9.3.1"\nkotlin = "2.2.0"\n',
+                '[versions]\nagp = "9.5.2"\nkotlin = "2.2.10"\n',
                 encoding="utf-8",
             )
             (project / "gradle" / "wrapper" / "gradle-wrapper.properties").write_text(
-                'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.3-bin.zip\n',
+                'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.2-bin.zip\n',
                 encoding="utf-8",
             )
 
@@ -39,21 +66,18 @@ class GeneratedAndroidToolchainTests(unittest.TestCase):
             self.assertIn(f'version "{KOTLIN_VERSION}"', (project / "build.gradle.kts").read_text())
             self.assertIn(f'agp = "{AGP_VERSION}"', (project / "gradle" / "libs.versions.toml").read_text())
             self.assertIn(f'kotlin = "{KOTLIN_VERSION}"', (project / "gradle" / "libs.versions.toml").read_text())
-            self.assertIn(f"gradle-{GRADLE_VERSION}-bin.zip", (project / "gradle" / "wrapper" / "gradle-wrapper.properties").read_text())
 
     def test_patch_is_idempotent(self):
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
             (project / "gradle" / "wrapper").mkdir(parents=True)
             (project / "build.gradle.kts").write_text(
-                'plugins {\n'
-                f'    id("com.android.application") version "{AGP_VERSION}" apply false\n'
-                f'    id("org.jetbrains.kotlin.android") version "{KOTLIN_VERSION}" apply false\n'
+                'buildscript {\n'
+                '    dependencies {\n'
+                f'        classpath("com.android.tools.build:gradle:{AGP_VERSION}")\n'
+                f'        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:{KOTLIN_VERSION}")\n'
+                '    }\n'
                 '}\n',
-                encoding="utf-8",
-            )
-            (project / "gradle" / "libs.versions.toml").write_text(
-                f'[versions]\nagp = "{AGP_VERSION}"\nkotlin = "{KOTLIN_VERSION}"\n',
                 encoding="utf-8",
             )
             (project / "gradle" / "wrapper" / "gradle-wrapper.properties").write_text(
