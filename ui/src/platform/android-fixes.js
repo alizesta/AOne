@@ -6,6 +6,7 @@ import { resolveAndroidBackAction } from "./android-back.js";
 export function installAndroidFixes(doc = document) {
   const win = /** @type {any} */ (doc.defaultView);
   const root = doc.documentElement;
+  root.classList.add("aone-android");
   const one = selector => /** @type {HTMLElement | null} */ (doc.querySelector(selector));
   const tab = index => /** @type {HTMLElement | undefined} */ (doc.querySelectorAll(".aone-side > button")[index]);
   // Native code dispatches on window, but the speech and camera modules listen on document.
