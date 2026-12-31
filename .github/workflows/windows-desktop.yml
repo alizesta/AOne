@@ -404,8 +404,7 @@ jobs:
       - name: Build NSIS installer
         working-directory: ui
         env:
-          # tauri-build 2.4 links the Visual C++ runtime statically only when asked, and the
-          # newer CLI no longer asks for it.
+          # tauri-build 2.8.1 links the Visual C++ runtime statically when requested.
           STATIC_VCRUNTIME: "true"
         run: npm run tauri:build
 
@@ -462,3 +461,14 @@ jobs:
           path: AOne-Setup.exe
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload resolved dependency lockfiles
+        if: success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: aone-windows-lockfiles-${{ github.run_number }}
+          path: |
+            ui/package-lock.json
+            ui/src-tauri/Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
