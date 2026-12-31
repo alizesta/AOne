@@ -8,7 +8,8 @@ AOne's Android package is com.AOne.app. Register the Android client in the new F
 2. Add an Android app with package name exactly com.AOne.app.
 3. Register the SHA-1 and SHA-256 fingerprints of the AOne Release signing certificate.
    The certificate is the same one used by the Android APK workflow; obtain its
-   fingerprints with keytool -list -v -keystore <release-keystore> -alias <alias>.\n   The Android Actions log also prints the active Release certificate SHA-1 and SHA-256.
+   fingerprints with `keytool -list -v -keystore <release-keystore> -alias <alias>`.
+   The Android Actions log also prints the active Release certificate SHA-1 and SHA-256.
 4. In Authentication → Sign-in method, enable **Google** and set the support email.
 5. Download the google-services.json for the newly registered com.AOne.app app.
    It must include a Web OAuth client (oauth_client with client_type: 3) for
@@ -55,5 +56,5 @@ build, but Google account sign-in reports that Firebase is not configured.
 ## Validation
 
 python -m unittest discover -s android -p "*_test.py" -v tests the Gradle
-configuration helper, including rejection of a config registered for the old
-ai.kira.mobile package.
+configuration helper, including rejection of configs registered for the historical
+`ai.kira.mobile` and previous `com.kira.app` package IDs.
