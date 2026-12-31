@@ -1,0 +1,53 @@
+name: tmp-winfix
+on:
+  push:
+    branches: [new-main]
+    paths: [".github/workflows/tmp-winfix.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: new-main
+      - name: Fix failing host and IPC contract tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/fix2.py <<'EOF'
+          def edit(path, old, new):
+              s = open(path).read()
+              assert s.count(old) == 1, (path, old, s.count(old))
+              open(path, "w").write(s.replace(old, new))
+
+          edit("rust/aone_host/src/vision_live.rs", '    let list_library_dir = data_dir.join("library").join("screenshots");\n', '''    // The command is part of the one contract, so desktop hosts answer it too.
+              #[cfg(not(target_os = "android"))]
+              dispatcher.register(
+                  "vision.android_frame",
+                  Box::new(|_| {
+                      Err(IpcError::new(
+                          "unsupported_platform",
+                          "Camera frames are accepted on Android only.",
+                          false,
+                      ))
+                  }),
+              )?;
+
+              let list_library_dir = data_dir.join("library").join("screenshots");
+          ''')
+          edit("rust/aone_ipc/tests/ipc.rs", "assert_eq!(r.command_names().count(), 110);", "assert_eq!(r.command_names().count(), 111);")
+          edit("rust/aone_ipc/tests/ipc.rs", "assert!(d.unimplemented().len() == 109);", "assert!(d.unimplemented().len() == 110);")
+          EOF
+          python3 /tmp/fix2.py
+          test "$(sha256sum rust/aone_host/src/vision_live.rs | cut -c1-16)" = 3ac71d788a90c7e5
+          test "$(sha256sum rust/aone_ipc/tests/ipc.rs | cut -c1-16)" = 5a2865338e1009e7
+          git rm -q .github/workflows/tmp-winfix.yml
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git commit -qam "fix(windows): answer vision.android_frame on desktop and update IPC command counts (Claude 3)"
+          git pull -q --rebase origin new-main
+          git push -q origin HEAD:new-main
+          gh workflow run windows-desktop.yml --ref new-main
