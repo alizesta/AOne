@@ -16,6 +16,7 @@
 
 ## P0 — معماری
 
+- [~] **ANDROID-TOOLCHAIN — ادامهٔ به‌روزرسانی پیش‌نیازهای نیمه‌کارهٔ ChatGPT (کلاود ۴، درخواست مالک ۳۱ دسامبر).** APK #169 چون Kotlin قدیمی AGP در buildSrc بر 2.5.0 می‌چربید شکست خورد؛ gradle_toolchain.py حالا Kotlin را در buildSrc هم پین می‌کند. تا سبز شدن Android APK.
 - [~] **ANDROID-PACKAGE-ID — تغییر شناسهٔ اپ Android به `com.AOne.app` در Tauri، Kotlin، Firebase validation، تست‌ها و workflow. برداشته‌شده توسط: ChatGPT، به درخواست مالک ۳۱ دسامبر.** معیار: تمام مسیرهای build و Firebase از شناسهٔ واحد استفاده کنند؛ تست‌های Android و APK package verification موفق شوند؛ شناسهٔ دسکتاپ بدون تغییر بماند.
 
 - [a] **OPT-040 — بازبینی مستقل معماری.** انجام شد (`docs/OPT-040_ARCHITECTURE_REVIEW_2026-12-20.md`؛ نتیجه: NOT CERTIFIED، ۶٫۷ از ۱۰). ریسک‌های باز: استثناهای لایه‌ای OPT-022/023 در `scripts/dependency_rules.json` و بزرگی `bootstrap.rs` (OPT-077، به تعویق مالک). باقی‌مانده: پذیرش مالک و تأیید نهایی مستقل.

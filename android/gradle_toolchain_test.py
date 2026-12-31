@@ -38,6 +38,39 @@ class GeneratedAndroidToolchainTests(unittest.TestCase):
             self.assertIn(f"org.jetbrains.kotlin:kotlin-gradle-plugin:{KOTLIN_VERSION}", build_file)
             self.assertIn(f"gradle-{GRADLE_VERSION}-bin.zip", wrapper.read_text(encoding="utf-8"))
 
+    def test_pins_kotlin_in_build_src_where_agp_would_load_an_older_one(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            (project / "gradle" / "wrapper").mkdir(parents=True)
+            (project / "buildSrc").mkdir()
+            (project / "build.gradle.kts").write_text(
+                'buildscript {\n    dependencies {\n'
+                '        classpath("com.android.tools.build:gradle:9.5.2")\n'
+                '        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10")\n'
+                '    }\n}\n',
+                encoding="utf-8",
+            )
+            # Tauri CLI 2.13.1 buildSrc template.
+            (project / "buildSrc" / "build.gradle.kts").write_text(
+                'plugins {\n    `kotlin-dsl`\n}\n\ndependencies {\n'
+                '    compileOnly(gradleApi())\n'
+                '    implementation("com.android.tools.build:gradle:9.5.2")\n}\n',
+                encoding="utf-8",
+            )
+            (project / "gradle" / "wrapper" / "gradle-wrapper.properties").write_text(
+                'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.2-bin.zip\n',
+                encoding="utf-8",
+            )
+
+            patch_generated_android_toolchain(project)
+            once = (project / "buildSrc" / "build.gradle.kts").read_text(encoding="utf-8")
+            patch_generated_android_toolchain(project)
+            twice = (project / "buildSrc" / "build.gradle.kts").read_text(encoding="utf-8")
+
+        self.assertEqual(once, twice)
+        self.assertIn(f"com.android.tools.build:gradle:{AGP_VERSION}", once)
+        self.assertEqual(once.count(f'implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:{KOTLIN_VERSION}")'), 1)
+
     def test_patches_plugin_dsl_and_version_catalog_templates(self):
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
