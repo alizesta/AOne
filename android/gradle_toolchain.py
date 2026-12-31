@@ -8,12 +8,14 @@ KOTLIN_VERSION = "2.5.0"
 
 _PATTERNS = {
     "agp": (
+        re.compile(r'(classpath\(\s*["\']com\.android\.tools\.build:gradle:)\d+\.\d+\.\d+(["\']\s*\))'),
         re.compile(r'(?m)^(\s*agp\s*=\s*["\'])\d+\.\d+\.\d+(["\'])'),
         re.compile(r'(id\(\s*["\']com\.android\.(?:application|library)["\']\s*\)\s*version\s*["\'])\d+\.\d+\.\d+(["\'])'),
     ),
     "kotlin": (
         re.compile(r'(?m)^(\s*kotlin\s*=\s*["\'])\d+\.\d+\.\d+(["\'])'),
         re.compile(r'(?m)^(\s*(?:kotlinVersion|kotlin_version)\s*=\s*["\'])\d+\.\d+\.\d+(["\'])'),
+        re.compile(r'(classpath\(\s*["\']org\.jetbrains\.kotlin:kotlin-gradle-plugin:)\d+\.\d+\.\d+(["\']\s*\))'),
         re.compile(r'(id\(\s*["\']org\.jetbrains\.kotlin\.android["\']\s*\)\s*version\s*["\'])\d+\.\d+\.\d+(["\'])'),
     ),
     "gradle": (
