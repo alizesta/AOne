@@ -137,7 +137,7 @@ def _firebase_values(config_path: pathlib.Path) -> dict[str, str]:
 
 
 def _set_build_config_field(source: str, field: str, value: str) -> str:
-    declaration = f'buildConfigField("String", "{field}", {json.dumps(value)})'
+    declaration = f'buildConfigField("String", "{field}", {json.dumps(json.dumps(value))})'
     _, opening, closing = _locate_block(source, "defaultConfig")
     body = source[opening + 1:closing]
     pattern = re.compile(rf'(?m)^\s*buildConfigField\("String",\s*"{re.escape(field)}",.*\)\s*$')
