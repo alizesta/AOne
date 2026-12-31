@@ -82,7 +82,7 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-37" "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" "ndk;28.2.13676358"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" "ndk;28.2.13676358"
           echo "NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS_VERSION}" >> "$GITHUB_PATH"
