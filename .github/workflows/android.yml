@@ -88,7 +88,7 @@ jobs:
           echo "$SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS_VERSION}" >> "$GITHUB_PATH"
 
       - name: Install Rust Android target
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.101.0
           targets: aarch64-linux-android
@@ -167,7 +167,7 @@ jobs:
           PY
 
       - name: Upload verified APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: aone-android-${{ github.run_number }}
           path: ui/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
