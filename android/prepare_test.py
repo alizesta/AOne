@@ -5,6 +5,7 @@ import pathlib
 import tempfile
 import unittest
 
+from firebase import ANDROID_APPLICATION_ID
 from prepare import configure_android_capabilities, configure_android_cargo, prepare_android_project
 
 
@@ -99,7 +100,7 @@ class AndroidPrepareTests(unittest.TestCase):
             self.assertFalse((tauri / "capabilities/companion-window.json").exists())
             self.assertEqual((tauri / "src/lib.rs").read_text(encoding="utf-8"), "mod keystore;\n")
             self.assertIn("kira_mobile::run()", (tauri / "src/main.rs").read_text(encoding="utf-8"))
-            self.assertEqual(result["identifier"], "com.kira.app")
+            self.assertEqual(result["identifier"], ANDROID_APPLICATION_ID)
             self.assertEqual(result["bundle"]["android"]["minSdkVersion"], 26)
             self.assertNotIn("companion", json.dumps(result))
             cargo = (tauri / "Cargo.toml").read_text(encoding="utf-8")
