@@ -40,7 +40,7 @@ on:
         default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   # A release build keeps its own group, so a newer push cannot cancel it while it waits.
@@ -480,3 +480,21 @@ jobs:
             rust/Cargo.lock
           if-no-files-found: error
           retention-days: 7
+
+      - name: Commit verified Rust lockfiles
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/new-main'
+        shell: pwsh
+        run: |
+          git fetch origin new-main
+          git rebase origin/new-main
+          if ($LASTEXITCODE -ne 0) { throw "Could not rebase refreshed Rust lockfiles onto new-main." }
+          $changed = git status --porcelain -- rust/Cargo.lock ui/src-tauri/Cargo.lock
+          if ($changed) {
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add rust/Cargo.lock ui/src-tauri/Cargo.lock
+            git commit -m "chore(deps): refresh Rust lockfiles [skip ci]"
+            if ($LASTEXITCODE -ne 0) { throw "Could not commit refreshed Rust lockfiles." }
+            git push origin HEAD:new-main
+            if ($LASTEXITCODE -ne 0) { throw "Could not push refreshed Rust lockfiles." }
+          }
