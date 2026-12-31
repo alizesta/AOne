@@ -50,11 +50,13 @@ def patch_generated_android_toolchain(project_dir: Path) -> dict[str, int]:
             for pattern in patterns:
                 if pattern.search(updated):
                     found[name] = True
-                    updated, count = pattern.subn(
+                    candidate, count = pattern.subn(
                         lambda match, version=target: f"{match.group(1)}{version}{match.group(2)}",
                         updated,
                     )
-                    changed[name] += count
+                    if candidate != updated:
+                        changed[name] += count
+                        updated = candidate
 
         if updated != original:
             path.write_text(updated, encoding="utf-8")
