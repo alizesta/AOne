@@ -14,7 +14,8 @@ ANDROID_APPLICATION_ID = "com.AOne.app"
 
 
 # Tauri CLI 2.13.1 generates the current Android Gradle/Kotlin toolchain.
-# Keep Firebase and Credential Manager aligned with its supported Kotlin metadata.
+# Keep Firebase BoM 35.3.0, Credential Manager 1.6.0, and Google ID 1.2.1
+# aligned with the Kotlin metadata supported by that generated template.
 FIREBASE_DEPENDENCIES = (
     'implementation(platform("com.google.firebase:firebase-bom:35.3.0"))',
     'implementation("com.google.firebase:firebase-auth")',
