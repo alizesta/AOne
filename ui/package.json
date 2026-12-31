@@ -3,10 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": [
-    "packages/*",
-    "catalogue"
-  ],
+  "workspaces": ["packages/*", "catalogue"],
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "node scripts/build-if-changed.mjs",
@@ -36,7 +33,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.0",
+    "@tauri-apps/cli": "2.13.1",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.3.1",
