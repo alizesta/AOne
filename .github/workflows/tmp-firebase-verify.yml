@@ -1,0 +1,29 @@
+name: tmp firebase verify
+on:
+  push:
+    branches: [new-main]
+    paths: [".github/workflows/tmp-firebase-verify.yml"]
+permissions:
+  actions: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE_B64: ${{ secrets.FIREBASE_ANDROID_CONFIG_BASE64 }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - shell: bash
+        run: |
+          set -uo pipefail
+          if [ -z "${FIREBASE_B64:-}" ]; then echo "::notice title=CONFIG::result-missing"; exit 0; fi
+          if ! printf '%s' "$FIREBASE_B64" | base64 --decode > "$RUNNER_TEMP/config.json" 2>/dev/null; then
+            echo "::notice title=CONFIG::result-decode-error"; exit 0
+          fi
+          got=$(sha256sum "$RUNNER_TEMP/config.json" | cut -d' ' -f1)
+          rm -f "$RUNNER_TEMP/config.json"
+          if [ "$got" = "bd0c3d399bbe9dc7329e02be62b81bf0a6950038e9ecad6591a1049acedf84cb" ]; then
+            echo "::notice title=CONFIG::result-match"
+            gh workflow run android.yml --ref new-main --repo "$GITHUB_REPOSITORY"
+          else
+            echo "::notice title=CONFIG::result-mismatch"
+          fi
