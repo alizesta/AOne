@@ -13,9 +13,9 @@ import re
 ANDROID_APPLICATION_ID = "com.AOne.app"
 
 
-# Tauri CLI 2.13.1 generates the current Android Gradle/Kotlin toolchain.
-# Keep Firebase BoM 35.3.0, Credential Manager 1.6.0, and Google ID 1.2.1
-# aligned with the Kotlin metadata supported by that generated template.
+# Tauri CLI 2.13.1 provides the base Android template; native.py upgrades its
+# generated AGP/Gradle/Kotlin toolchain before building. Keep Firebase BoM 35.3.0,
+# Credential Manager 1.6.0, and Google ID 1.2.1 aligned with Kotlin 2.5 metadata.
 FIREBASE_DEPENDENCIES = (
     'implementation(platform("com.google.firebase:firebase-bom:35.3.0"))',
     'implementation("com.google.firebase:firebase-auth")',
