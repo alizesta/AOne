@@ -1,19 +1,16 @@
-# Firebase on Android (Avan)
+# Firebase on Android (AOne)
 
-Avan's Android package is com.kira.app. The Firebase setup from the historical
-AOne-Android project was registered as ai.kira.mobile; that old registration
-cannot be used for this app package. Keep the Firebase project, but register a
-new Android app inside it.
+AOne's Android package is com.AOne.app. Register the Android client in the new Firebase project named AOne using the exact package ID below.
 
 ## Firebase Console
 
-1. Open the existing Firebase project kira-4b72f (or the intended replacement project).
-2. Add an Android app with package name exactly com.kira.app.
-3. Register the SHA-1 and SHA-256 fingerprints of the Avan Release signing certificate.
+1. Open the new Firebase project AOne.
+2. Add an Android app with package name exactly com.AOne.app.
+3. Register the SHA-1 and SHA-256 fingerprints of the AOne Release signing certificate.
    The certificate is the same one used by the Android APK workflow; obtain its
    fingerprints with keytool -list -v -keystore <release-keystore> -alias <alias>.\n   The Android Actions log also prints the active Release certificate SHA-1 and SHA-256.
 4. In Authentication → Sign-in method, enable **Google** and set the support email.
-5. Download the google-services.json for the newly registered com.kira.app app.
+5. Download the google-services.json for the newly registered com.AOne.app app.
    It must include a Web OAuth client (oauth_client with client_type: 3) for
    Google Credential Manager.
 
@@ -25,7 +22,7 @@ Place the downloaded file at:
 
 This file is ignored by Git. android/native.py validates the package name and
 injects only the required Firebase values into the generated Android BuildConfig.
-Do not rename the old ai.kira.mobile config to com.kira.app; the build rejects it.
+Do not reuse a google-services.json registered for a different package; the build rejects it.
 
 ## GitHub Actions
 
