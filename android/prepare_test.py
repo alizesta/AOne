@@ -17,9 +17,9 @@ class AndroidPrepareTests(unittest.TestCase):
                 '[package]\nname = "aone-desktop-app"\n\n'
                 '[[bin]]\nname = "aone-desktop"\n\n'
                 '[dependencies]\n'
-                'tauri = { version = "=2.8.0", features = ["tray-icon", "image-png"] }\n'
+                'tauri = { version = "=2.13.1", features = ["tray-icon", "image-png"] }\n'
                 'aone-app = { path = "../../rust/aone_app" }\n'
-                'tauri-plugin-global-shortcut = "=2.2.0"\n',
+                'tauri-plugin-global-shortcut = "=2.4.1"\n',
                 encoding="utf-8",
             )
             configure_android_cargo(cargo)
@@ -70,9 +70,9 @@ class AndroidPrepareTests(unittest.TestCase):
             (android / "keystore.rs").write_text("// Android vault\n", encoding="utf-8")
             (tauri / "Cargo.toml").write_text(
                 '[package]\nname = "aone-desktop-app"\n\n[[bin]]\nname = "aone-desktop"\n'
-                '\n[dependencies]\ntauri = { version = "=2.8.0", features = ["tray-icon", "image-png"] }\n'
+                '\n[dependencies]\ntauri = { version = "=2.13.1", features = ["tray-icon", "image-png"] }\n'
                 'aone-app = { path = "../../rust/aone_app" }\n'
-                'tauri-plugin-global-shortcut = "=2.2.0"\n',
+                'tauri-plugin-global-shortcut = "=2.4.1"\n',
                 encoding="utf-8",
             )
             desktop_config = '{"identifier":"com.kira.desktop","app":{"windows":[{"label":"main"},{"label":"companion"}]}}\n'
