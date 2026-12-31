@@ -70,7 +70,7 @@ jobs:
           git add ui/package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m "chore(deps): refresh npm lockfile [skip ci]"
-            git fetch origin new-main
+            git fetch --depth=100 origin new-main
             git rebase origin/new-main
             git push origin HEAD:new-main
           fi
