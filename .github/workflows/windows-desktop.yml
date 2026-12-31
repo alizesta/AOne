@@ -485,16 +485,16 @@ jobs:
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/new-main'
         shell: pwsh
         run: |
-          git fetch origin new-main
-          git rebase origin/new-main
-          if ($LASTEXITCODE -ne 0) { throw "Could not rebase refreshed Rust lockfiles onto new-main." }
-          $changed = git status --porcelain -- rust/Cargo.lock ui/src-tauri/Cargo.lock
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rust/Cargo.lock ui/src-tauri/Cargo.lock
+          $changed = git diff --cached --name-only
           if ($changed) {
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add rust/Cargo.lock ui/src-tauri/Cargo.lock
             git commit -m "chore(deps): refresh Rust lockfiles [skip ci]"
             if ($LASTEXITCODE -ne 0) { throw "Could not commit refreshed Rust lockfiles." }
+            git fetch origin new-main
+            git rebase origin/new-main
+            if ($LASTEXITCODE -ne 0) { throw "Could not rebase refreshed Rust lockfiles onto new-main." }
             git push origin HEAD:new-main
             if ($LASTEXITCODE -ne 0) { throw "Could not push refreshed Rust lockfiles." }
           }
