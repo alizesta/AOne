@@ -109,7 +109,7 @@ def _firebase_values(config_path: pathlib.Path) -> dict[str, str]:
             for item in clients if isinstance(item, dict)
         })
         raise RuntimeError(
-            "Firebase config must register the current AOne package {ANDROID_APPLICATION_ID}; "
+            f"Firebase config must register the current AOne package {ANDROID_APPLICATION_ID}; "
             f"found: {', '.join(packages) or 'none'}"
         )
 
