@@ -5,18 +5,18 @@ import pathlib
 import tempfile
 import unittest
 
-from firebase import FIREBASE_DEPENDENCIES, configure_firebase
+from firebase import ANDROID_APPLICATION_ID, FIREBASE_DEPENDENCIES, configure_firebase
 
 
-GRADLE = """plugins {
+GRADLE = f"""plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
 android {
-    namespace = "com.kira.app"
+    namespace = "{ANDROID_APPLICATION_ID}"
     defaultConfig {
-        applicationId = "com.kira.app"
+        applicationId = "{ANDROID_APPLICATION_ID}"
         minSdk = 26
     }
 }
@@ -27,7 +27,7 @@ dependencies {
 """
 
 
-def firebase_config(package_name: str = "com.kira.app") -> dict:
+def firebase_config(package_name: str = ANDROID_APPLICATION_ID) -> dict:
     return {
         "project_info": {
             "project_number": "923525907829",
@@ -90,8 +90,22 @@ class FirebaseAndroidConfigTests(unittest.TestCase):
             config = app_dir / "google-services.json"
             config.write_text(json.dumps(firebase_config("ai.kira.mobile")), encoding="utf-8")
 
-            with self.assertRaisesRegex(RuntimeError, "com.kira.app"):
+            with self.assertRaisesRegex(RuntimeError, ANDROID_APPLICATION_ID):
                 configure_firebase(app_dir, config)
+
+    def test_rejects_previous_package_registration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app_dir = pathlib.Path(directory)
+            (app_dir / "build.gradle.kts").write_text(GRADLE, encoding="utf-8")
+            config = app_dir / "google-services.json"
+            config.write_text(json.dumps(firebase_config("com.kira.app")), encoding="utf-8")
+
+            with self.assertRaisesRegex(RuntimeError, ANDROID_APPLICATION_ID):
+                configure_firebase(app_dir, config)
+
+    def test_native_kotlin_package_matches_android_application_id(self):
+        source = pathlib.Path(__file__).with_name("KiraNative.kt").read_text(encoding="utf-8")
+        self.assertIn(f"package {ANDROID_APPLICATION_ID}", source.splitlines()[0])
 
     def test_rejects_malformed_firebase_config(self):
         with tempfile.TemporaryDirectory() as directory:
