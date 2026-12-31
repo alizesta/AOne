@@ -6,10 +6,24 @@ import shutil
 import time
 import xml.etree.ElementTree as ET
 
+from gradle_toolchain import (
+    AGP_VERSION,
+    GRADLE_VERSION,
+    KOTLIN_VERSION,
+    patch_generated_android_toolchain,
+)
+
 here = pathlib.Path(__file__).resolve().parent
 app_dir = here.parent / "ui/src-tauri/gen/android/app"
 main = app_dir / "src/main"
 manifest = main / "AndroidManifest.xml"
+
+toolchain_changes = patch_generated_android_toolchain(app_dir.parent)
+print(
+    f"[Android] Generated Gradle toolchain: AGP {AGP_VERSION}, "
+    f"Gradle {GRADLE_VERSION}, Kotlin {KOTLIN_VERSION} "
+    f"(updated {sum(toolchain_changes.values())} declarations)"
+)
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", ANDROID_NS)
