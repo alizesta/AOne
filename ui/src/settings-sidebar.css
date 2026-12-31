@@ -143,7 +143,7 @@
   html.aone-android .aone-app .aone-settings-sidenav__eyebrow {
     display: block;
     margin: 0 0 3px;
-    color: #d56b89;
+    color: light-dark(#6e6b75, #d56b89);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .22em;
@@ -242,13 +242,8 @@
     border-top: 1px solid light-dark(rgba(39,34,41,.08), rgba(255,255,255,.065)) !important;
   }
 
-  html.aone-android .aone-app .aone-settings-sidenav__group button[aria-current="page"] {
-    color: light-dark(#8a3853, #fff5f7);
-    background: light-dark(rgba(194,46,83,.09), rgba(194,46,83,.12)) !important;
-  }
-
   html.aone-android .aone-app .aone-settings-sidenav__group button:active {
-    background: light-dark(rgba(194,46,83,.14), rgba(194,46,83,.18)) !important;
+    background: light-dark(rgba(0,0,0,.05), rgba(255,255,255,.07)) !important;
   }
 
   html.aone-android .aone-app .aone-settings-sidenav__group button span {
@@ -271,10 +266,6 @@
     max-height: 24px;
     color: light-dark(#706a73, #d8d4d6);
     opacity: .94;
-  }
-
-  html.aone-android .aone-app .aone-settings-sidenav__group button[aria-current="page"] .aone-settings-sidenav__icon {
-    color: light-dark(#b74769, #e98ca6);
   }
 }
 
@@ -305,14 +296,6 @@
     max-width: 24px !important;
     max-height: 24px !important;
     color: light-dark(#706a73, #d8d4d6) !important;
-  }
-
-  html.aone-android .aone-app .aone-settings-sidenav.is-inline .aone-settings-sidenav__group button[aria-current="page"] {
-    color: light-dark(#8a3853, #fff5f7) !important;
-  }
-
-  html.aone-android .aone-app .aone-settings-sidenav.is-inline .aone-settings-sidenav__group button[aria-current="page"] .aone-settings-sidenav__icon {
-    color: light-dark(#b74769, #e98ca6) !important;
   }
 }
 

@@ -67,6 +67,7 @@ function installPlusMenu() {
       const item = document.createElement("button");
       item.type = "button";
       item.textContent = (original?.getAttribute("aria-pressed") === "true" ? "✓ " : "") + label;
+      item.setAttribute("aria-checked", String(original?.getAttribute("aria-pressed") === "true"));
       item.disabled = !original || original.disabled;
       item.addEventListener("click", () => {
         menu.hidden = true;

@@ -33,7 +33,9 @@ import { installAndroidSpeech } from "./platform/android-speech.js";
 import { installAndroidVision } from "./platform/android-vision.js";
 import { installAndroidChat } from "./platform/android-chat.js";
 import { installModelSheet } from "./platform/android-model-sheet.js";
+import { installAndroidLight } from "./platform/android-light.js";
 import "./platform/android-ux.css";
+import "./platform/android-light.css";
 import "./platform/android-settings.css";
 import "./neon-lilac.css";
 import "./liquid.css";
@@ -59,6 +61,7 @@ if (document.documentElement.dataset.aoneCompanion !== "true") {
   installMobileShell();
   if (IS_ANDROID) {
     // Bridge events are forwarded window → document before speech and camera listeners attach.
+    installAndroidLight();
     installAndroidFixes();
     installAndroidSpeech();
     installAndroidVision();
