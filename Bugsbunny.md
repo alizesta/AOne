@@ -15,7 +15,7 @@
 | شماره | اولویت | وضعیت | عنوان | پیش‌نیاز |
 |---:|---|---|---|---|
 | 1 | P0 | [~] | یکپارچگی هویت AOne/A1/Avan در Chat و Live | پایهٔ شخصیت |
-| 2 | P0 | [~] | پایداری نشست Gemini Live و بازیابی اتصال | پایهٔ Live برای Vision |
+| 2 | P0 | [~] | پایداری نشست Gemini Live و بازیابی اتصال (Grok) | پایهٔ Live برای Vision |
 | 3 | P0 | [~] | شناسهٔ یکتای هر اجرای Vision و رد فریم‌های قدیمی | پیش‌نیاز امن restart |
 | 4 | P0 | [~] | هماهنگی lifecycle دوربین Android با Live | 2 و 3 |
 | 5 | P1 | [~] | خطای موقت IPC نباید کل Live Vision را متوقف کند | 3 و 4 |
@@ -63,7 +63,7 @@
 
 **اولویت:** P0 — بحرانی  
 **پلتفرم:** Windows و Android  
-**وضعیت:** [~]  
+**وضعیت:** [~] — برداشته‌شده توسط Grok (۱ ژانویهٔ ۲۰۲۷)  
 **ارجاع قبلی:** مرتبط با بخش Live از BUG-110 و BUG-125
 
 **رفتار گزارش‌شده:** Live مرتب قطع و دوباره متصل می‌شود؛ شروع، ادامه یا پایان نشست قابل اتکا نیست.
@@ -81,6 +81,8 @@
 
 **محدودیت شواهد و باقی‌مانده:**
 این اصلاح یک ناسازگاری قطعی configuration را رفع می‌کند، اما ثابت نمی‌کند علت قطع‌های گزارش‌شده فقط مدل بوده است. هنوز trace واقعی Android و Windows لازم است تا handshake، setup، resume، quota، شبکه، audio runtime و cancellation از هم تفکیک شوند. رخدادهای startup باید مدل و شمارهٔ slot کلید (بدون secret)، مرحله، مدت، علت و یک شناسهٔ هم‌بستهٔ نشست را ثبت کنند.
+
+**تله‌متری اضافه‌شده (Grok، ۱ ژانویهٔ ۲۰۲۷):** هر تلاش startup در `voice_live.rs` یک `RuntimeEvent` با `component=gemini_live`، `operation=startup`، `trace_id` مشترک همان فراخوانی، `status` (`ok`/`error`/`expired`)، `duration_ms` و جزئیات `stage` (`start`/`handshake`/`ready`/`budget`)، `model` و `key_slot` (از ۱، بدون خود کلید) ثبت می‌کند. علت از مسیر `safe_live_startup_detail` رد می‌شود تا secret در لاگ نیاید. این مورد تا trace واقعی دستگاه و تست fake transport باز می‌ماند.
 
 **پذیرش:**
 - تست‌های fake transport برای قطع قبل/بعد از setup، رد resume، quota، قطع شبکه، stop حین reconnect و پایان سقف retry اجرا شوند.
