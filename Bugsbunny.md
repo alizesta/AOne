@@ -29,7 +29,7 @@
 | 14 | P1 | [~] | صف بدون drop، retry، idempotency و drain تاریخچهٔ Live | مستقل |
 | 15 | P2 | [~] | تفکیک خطای دیتابیس از تاریخچهٔ خالی Live | مستقل |
 | 16 | P1 | [~] | اتصال end-to-end کتابخانهٔ Skills به نصب و prompt | یکپارچه‌سازی Runtime |
-| 17 | P2 | [~] | قرارداد Thinking Effort برای مدل‌ها و Providerهای پشتیبانی‌شده | مستقل |
+| 17 | P2 | [~] | effort نوع‌دار و per-route؛ UI/CI پذیرش باقی است | مستقل |
 | 18 | P2 | [~] | جلوگیری از نمایش ورود Firebase در build بدون تنظیمات | مستقل |
 
 ترتیب ۲ تا ۶ عمدی است: ابتدا نشست Live، سپس هویت مستقل هر اجرای Vision، lifecycle و retry اندروید، و در پایان صحت انتهابه‌انتهای فریم. باگ‌های ۱۲ تا ۱۸ مستقل از زنجیرهٔ Vision هستند و می‌توانند موازی بررسی شوند. منشأ دقیق قطع‌های گزارش‌شده هنوز با trace واقعی دستگاه اثبات نشده؛ موارد زیر رفتارهای کد و شکاف‌های آزمونِ مشاهده‌شده‌اند، نه ادعای علت قطعی شبکه.
@@ -392,20 +392,38 @@
 
 **پذیرش:** نصب/فعال‌سازی/غیرفعال‌سازی/حذف end-to-end کار کند؛ فقط Skill شخصیت جاری و هنگام ارتباط وارد prompt شود؛ Skill هیچ مجوز ابزاری اضافه نکند؛ restart و migration بی‌اتلاف باشند.
 
-## 17. BUG-017 — Thinking Effort قرارداد عمومی ندارد و به adapterهای غیر Gemini نمی‌رسد
+## 17. BUG-017 — قرارداد عمومی Thinking Effort و اتصال به مدل/Provider
 
 **اولویت:** P2 — متوسط  
 **پلتفرم:** Windows و Android؛ انتخاب مدل و routeهای Provider  
 **وضعیت:** [~]  
 **ارجاع قبلی:** درخواست مالک برای اعمال Effort روی مدل‌های پشتیبانی‌شده، نه فقط Helium
 
-**شواهد:** ui/src/chat/effort-picker.js مدل‌ها را به Gemini رایگان با generateContent محدود می‌کند؛ rust/aone_host/src/model_commands.rs انتخاب را به global Gemini setter می‌فرستد؛ rust/aone_providers/src/gemini.rs فقط generationConfig.thinkingConfig را مصرف می‌کند. ModelRequest در rust/aone_chat/src/gateway.rs فقط minimal_thinking: bool دارد؛ adapterهای OpenAI-compatible و Anthropic پارامتر native متناظر ندارند.
+**شواهد ریشه‌ای:**
+- picker قبلی فقط Gemini free/GenerateContent را فهرست می‌کرد.
+- Host انتخاب را به یک `PICKED_THINKING` سراسری در adapter Gemini می‌فرستاد؛ درخواست‌های هم‌زمان می‌توانستند مقدار همدیگر را overwrite کنند.
+- `Route` و `ModelRequest` قبل از این اصلاح، قرارداد typed برای Effort نداشتند و مقدار per-request به Gateway منتقل نمی‌شد.
+- adapterهای OpenAI و Anthropic پارامترهای native effort را مصرف نمی‌کردند.
 
-**نقص:** انتخاب Effort، قابلیت مدل و اجرای Provider قرارداد یکپارچه ندارند؛ مدل‌های خارج از فهرست پشتیبانی نمی‌شوند و state انتخابی global باید از race بین درخواست‌های هم‌زمان مصون باشد.
+**اصلاحات انجام‌شده:**
+- `aone_chat::route::ThinkingEffort` با سطوح Minimal/Low/Medium/High/XHigh تعریف شد و به‌صورت optional به Route و ModelRequest اضافه شد.
+- Gateway مقدار Effort را فقط از Route همان درخواست کپی می‌کند؛ تست isolation برای دو درخواست با سطح متفاوت اضافه شده است.
+- Host سطح انتخاب‌شده را از catalog ذخیره‌شده به مدل دقیق همان route متصل می‌کند؛ fallback route یا درخواست موازی به‌صورت global تغییر نمی‌کند.
+- Mutex و setter سراسری Gemini حذف شد. Adapter Gemini فقط levelهای whitelist‌شدهٔ مدل خودش را با قرارداد متناسب (thinkingLevel یا thinkingBudget) می‌فرستد؛ Minimal action و effort انتخابی با اولویت درست از هم جدا شده‌اند.
+- OpenAI فقط برای model IDهای شناخته‌شدهٔ adapter خودش `reasoning_effort` می‌فرستد؛ Minimal که برای این whitelist معتبر نیست حذف می‌شود و در درخواست‌های tool-bearing فقط مدل‌هایی که این مسیر Chat Completions را پشتیبانی می‌کنند effort می‌گیرند.
+- Anthropic فقط برای مدل‌های شناخته‌شدهٔ دارای adaptive effort، `thinking.type=adaptive` و `output_config.effort` می‌فرستد؛ Minimal و XHigh در مدل‌های قدیمی‌ترِ فاقد پشتیبانی حذف می‌شوند.
+- regression test برای ماتریس مدل/level در هر provider اضافه شد.
 
-**کار لازم:** effort به‌صورت capability اختیاری هر مدل/Provider تعریف شود؛ فقط پارامتر مستند و مجاز همان adapter ارسال شود؛ انتخاب به route واقعی هر درخواست bind شود؛ پشتیبانی‌نشدن شفاف نمایش داده شود.
+**باقی‌مانده:**
+- UI فعلی هنوز picker را به فهرست مدل‌های Gemini محدود می‌کند؛ provider capability endpoint و نمایش «پشتیبانی نمی‌شود» برای مدل‌های OpenAI/Anthropic هنوز اضافه نشده است. Backend در نبود قابلیت، پارامتر را حذف می‌کند و به default مدل بازمی‌گردد.
+- مدل‌هایی که whitelist نشده‌اند عمداً effort نمی‌گیرند؛ افزودن مدل جدید باید همراه مستند رسمی و آزمون باشد.
+- CI مربوط به provider/gateway و buildهای Windows/Android در حال اجراست؛ تا PASS شدن آن‌ها این مورد تأیید نهایی نیست.
 
-**پذیرش:** تست contract برای هر مدل/adapter پشتیبانی‌شده؛ مدل نامناسب پارامتر ناسازگار یا 400 نگیرد؛ تغییر Effort یک درخواست دیگر را تغییر ندهد.
+**پذیرش:**
+- تست route isolation و adapter contract روی Windows/Android سبز شود.
+- مدل unsupported پارامتر نامعتبر دریافت نکند و درخواست 400 نسازد.
+- effort یک درخواست موازی یا fallback دیگری را تغییر ندهد.
+- UI قابلیت واقعی مدل/Provider را نشان دهد یا سطح انتخابی را غیرفعال/شفاف اعلام کند.
 
 ## 18. BUG-018 — ورود Firebase در build بدون تنظیمات همچنان قابل کلیک است
 
