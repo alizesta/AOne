@@ -40,7 +40,7 @@ html.aone-android .aone-app .aone-chat-empty h2{margin:0;font-size:clamp(1.25rem
 html.aone-android .aone-app .aone-chat-empty p{margin:10px 0 0;color:light-dark(#8b7650,#c22e53);font-size:.98rem}
 html.aone-android .aone-app .aone-message-viewport{flex:1 1 0;width:100%;min-height:0!important;overflow:auto;overscroll-behavior:contain;scroll-padding-bottom:12px}
 html.aone-android .aone-app .aone-composer{display:flex!important;flex:0 0 auto;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;width:100%;box-sizing:border-box;margin:0 0 4px!important;padding:10px!important;border-radius:28px}
-html.aone-android .aone-app .aone-composer textarea{order:-1;flex:1 0 100%!important;width:100%!important;min-width:0;min-height:48px;max-height:120px;box-sizing:border-box;padding:8px 10px;font-size:16px;resize:none}
+html.aone-android .aone-app .aone-composer textarea{order:-1;flex:1 0 100%!important;width:100%!important;min-width:0;min-height:48px;max-height:224px;box-sizing:border-box;padding:8px 10px;font-size:16px;resize:none}
 html.aone-android .aone-app .aone-composer button{display:grid;flex:0 0 42px!important;width:42px!important;height:42px!important;min-height:42px!important;margin:0!important;place-items:center}
 html.aone-android .aone-app .aone-composer .aone-send-button{margin-left:auto!important}
 html.aone-android .aone-app .aone-effort:not([hidden]){display:grid!important;flex:0 0 auto;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;width:auto!important;margin:6px 6px 2px!important;padding:0 6px!important}
@@ -73,7 +73,7 @@ html.aone-android .aone-app .aone-side.nav{height:72px!important;min-height:72px
   html.aone-android.aone-keyboard-open .aone-app .aone-chat-toolbar{min-height:34px;margin-bottom:4px!important}
   html.aone-android.aone-keyboard-open .aone-app .aone-chat-toolbar>button{flex-basis:34px;width:34px!important;height:34px!important}
   html.aone-android.aone-keyboard-open .aone-app .aone-composer{padding:6px!important;margin-bottom:0!important}
-  html.aone-android.aone-keyboard-open .aone-app .aone-composer textarea{min-height:38px;max-height:76px}
+  html.aone-android.aone-keyboard-open .aone-app .aone-composer textarea{min-height:38px;max-height:224px}
   html.aone-android.aone-keyboard-open .aone-app .aone-composer button{width:36px!important;height:36px!important;min-height:36px!important;flex-basis:36px!important}
   html.aone-android.aone-keyboard-open .aone-app .aone-effort:not([hidden]){gap:4px;margin-top:2px!important}
   html.aone-android.aone-keyboard-open .aone-app .layout>.aone-side{height:70px!important;min-height:70px!important;max-height:70px!important}
