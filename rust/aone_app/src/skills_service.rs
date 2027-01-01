@@ -98,7 +98,7 @@ impl FileSkillSettingsStore {
         // Prefer the old Host-owned file when present; unlike the Settings bucket it already
         // contains the canonical per-character enablement shape. Never delete either source.
         if let Some(path) = &self.legacy_state {
-            if let Some(doc) = read_bounded_json(path, MAX_LEGACY_BYTES) {
+            if let Some(doc) = Self::read_bounded_json(path, MAX_LEGACY_BYTES) {
                 return Some(SkillSettings::from_value(Some(&doc)));
             }
         }
@@ -108,12 +108,12 @@ impl FileSkillSettingsStore {
     }
 
     fn read_bounded_json(path: &Path, max_bytes: u64) -> Option<Value> {
-    let meta = fs::metadata(path).ok()?;
-    if !meta.is_file() || meta.len() > max_bytes {
-        return None;
+        let meta = fs::metadata(path).ok()?;
+        if !meta.is_file() || meta.len() > max_bytes {
+            return None;
+        }
+        serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
     }
-    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
-}
 
 /// Write-then-rename; the previous file stays intact when anything fails.
     pub fn save(&self, settings: &SkillSettings) -> Result<(), SkillError> {
