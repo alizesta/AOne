@@ -31,7 +31,8 @@ pub fn prefer_model(mut plan: Vec<Route>, model: &str) -> Vec<Route> {
     };
     let chosen = match plan.iter().position(|r| r.is_google && r.model.eq_ignore_ascii_case(model)) {
         Some(at) => plan.remove(at),
-        None => Route { id: format!("{}-chosen-{model}", base.id), model: model.to_owned(), ..base },
+        None => Route { id: format!("{}-chosen-{model}", base.id), model: model.to_owned(), ..base 
+    thinking_effort: None,},
     };
     plan.insert(0, chosen);
     plan
@@ -91,7 +92,8 @@ mod fallback_tests {
             is_google: true,
             supports_vision: true,
             vision_enabled: true,
-        }
+        
+            thinking_effort: None,}
     }
 
     #[test]
@@ -529,7 +531,8 @@ mod minimal_thinking_tests {
             supports_vision: false,
             vision_enabled: false,
             minimal_thinking: false,
-        }
+        
+            thinking_effort: None,}
     }
 
     fn select_for_role(settings: &PolicySettings, role: &str) -> Vec<Route> {
@@ -613,7 +616,8 @@ mod vision_model_tests {
             supports_vision: true,
             vision_enabled: true,
             minimal_thinking: false,
-        }
+        
+            thinking_effort: None,}
     }
 
     #[test]
@@ -673,7 +677,8 @@ mod prefer_model_tests {
             is_google: true,
             supports_vision: true,
             vision_enabled: true,
-        };
+        
+            thinking_effort: None,};
         let plan = super::with_fallback_models(vec![base], &["!gemini-b".to_owned()]);
         let models: Vec<&str> = plan.iter().map(|route| route.model.as_str()).collect();
         assert_eq!(models, ["gemini-b", "gemini-a"]);
@@ -691,7 +696,8 @@ mod prefer_model_tests {
             supports_vision: true,
             vision_enabled: true,
             minimal_thinking: false,
-        }
+        
+            thinking_effort: None,}
     }
 
     #[test]
