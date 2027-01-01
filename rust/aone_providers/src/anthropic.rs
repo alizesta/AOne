@@ -33,13 +33,19 @@ fn anthropic_effort_level(model: &str, effort: ThinkingEffort) -> Option<&'stati
         "claude-haiku-5-",
         "claude-fable-5-",
         "claude-mythos-5-",
+        "claude-opus-4-8",
         "claude-opus-4-7",
-        "claude-sonnet-4-7",
-        "claude-haiku-4-7",
+        "claude-opus-4-6",
+        "claude-sonnet-4-6",
     ]
     .iter()
     .any(|prefix| model.starts_with(prefix));
-    if !supports_effort || effort == ThinkingEffort::Minimal {
+    let supports_xhigh = !model.starts_with("claude-opus-4-6")
+        && !model.starts_with("claude-sonnet-4-6");
+    if !supports_effort
+        || effort == ThinkingEffort::Minimal
+        || (effort == ThinkingEffort::XHigh && !supports_xhigh)
+    {
         return None;
     }
     Some(effort.as_str())
@@ -244,6 +250,18 @@ mod thinking_effort_tests {
         assert_eq!(
             anthropic_effort_level("claude-3-7-sonnet", ThinkingEffort::High),
             None
+        );
+        assert_eq!(
+            anthropic_effort_level("claude-opus-4-8", ThinkingEffort::XHigh),
+            Some("xhigh")
+        );
+        assert_eq!(
+            anthropic_effort_level("claude-opus-4-6", ThinkingEffort::XHigh),
+            None
+        );
+        assert_eq!(
+            anthropic_effort_level("claude-sonnet-4-6", ThinkingEffort::High),
+            Some("high")
         );
     }
 }
