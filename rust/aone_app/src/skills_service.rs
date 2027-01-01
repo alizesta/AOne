@@ -210,6 +210,83 @@ impl crate::Service for SkillsRuntimeService {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn test_root(label: &str) -> PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "aone-skills-store-{label}-{}-{nonce}",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn legacy_host_state_is_migrated_without_deleting_the_source() {
+        let root = test_root("legacy-state");
+        fs::create_dir_all(&root).unwrap();
+        let legacy_path = root.join("skills_state.json");
+        let current_path = root.join(ENABLEMENT_FILE);
+        fs::write(
+            &legacy_path,
+            json!({
+                "enabled": ["shared-skill"],
+                "enabled_by_character": {"kira": ["kira-only"]},
+                "disabled_by_character": {"mika": ["shared-skill"]}
+            }).to_string(),
+        )
+        .unwrap();
+
+        let store = FileSkillSettingsStore::new(&current_path)
+            .with_legacy_state_file(&legacy_path);
+        let migrated = store.load();
+        assert_eq!(migrated.enabled, vec!["shared-skill"]);
+        assert_eq!(
+            migrated.enabled_by_character.get("kira"),
+            Some(&vec!["kira-only".to_owned()])
+        );
+        assert!(legacy_path.exists(), "legacy state must remain as a recovery source");
+        let current: Value = serde_json::from_str(&fs::read_to_string(&current_path).unwrap()).unwrap();
+        assert_eq!(current["version"], ENABLEMENT_VERSION);
+        assert!(current.get(SETTINGS_KEY).is_some());
+
+        let reloaded = FileSkillSettingsStore::new(&current_path).load();
+        assert_eq!(reloaded, migrated);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn legacy_settings_bucket_is_used_when_no_legacy_host_file_exists() {
+        let root = test_root("legacy-settings");
+        fs::create_dir_all(&root).unwrap();
+        let settings_path = root.join("settings.json");
+        let current_path = root.join(ENABLEMENT_FILE);
+        fs::write(
+            &settings_path,
+            json!({
+                SETTINGS_KEY: {
+                    "enabled": ["from-settings"],
+                    "enabled_by_character": {},
+                    "disabled_by_character": {}
+                }
+            }).to_string(),
+        )
+        .unwrap();
+        let store = FileSkillSettingsStore::new(&current_path)
+            .with_legacy_settings(&settings_path);
+        let migrated = store.load();
+        assert_eq!(migrated.enabled, vec!["from-settings"]);
+        assert!(settings_path.exists());
+        assert!(current_path.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
 impl SkillsHandle {
     fn with<T>(&self, f: impl FnOnce(&mut State) -> Result<T, SkillError>) -> Result<T, SkillError> {
         let mut g = lock(&self.shared);
