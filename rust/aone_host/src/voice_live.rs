@@ -28,7 +28,7 @@ pub trait LiveToolExecutor: Send + Sync {
         None
     }
     /// A finished spoken turn (`user` or `assistant`), so voice is remembered like text.
-    fn record_turn(&self, _role: &str, _text: &str) {}
+    fn record_turn(&self, _turn_id: &str, _role: &str, _text: &str) {}
 }
 
 /// Executor installed after the Host has built its tool factories (the voice service is
@@ -60,9 +60,9 @@ impl LiveToolExecutor for DeferredLiveTools {
     fn guidance(&self) -> Option<String> {
         self.0.get().and_then(|executor| executor.guidance())
     }
-    fn record_turn(&self, role: &str, text: &str) {
+    fn record_turn(&self, turn_id: &str, role: &str, text: &str) {
         if let Some(executor) = self.0.get() {
-            executor.record_turn(role, text);
+            executor.record_turn(turn_id, role, text);
         }
     }
 }
@@ -184,10 +184,12 @@ impl LiveToolRelay {
                     } else {
                         Vec::new()
                     };
-                    if sources.is_empty() {
-                        self.executor.record_turn(role, text);
-                    } else {
-                        self.executor.record_turn(role, &format!("{text}\n\n{}", sources.join("\n")));
+                    if let Some(turn_id) = details["turn_id"].as_str().filter(|id| !id.trim().is_empty()) {
+                        if sources.is_empty() {
+                            self.executor.record_turn(turn_id, role, text);
+                        } else {
+                            self.executor.record_turn(turn_id, role, &format!("{text}\n\n{}", sources.join("\n")));
+                        }
                     }
                 }
             }
