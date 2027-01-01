@@ -27,7 +27,6 @@
 | 13 | P1 | [a] | گزارش صحیح شکست ذخیرهٔ پاسخ دستیار | مستقل |
 | 14 | P1 | [~] | صف بدون drop، retry، idempotency و drain تاریخچهٔ Live | مستقل |
 | 16 | P1 | [~] | اتصال end-to-end کتابخانهٔ Skills به نصب و prompt | یکپارچه‌سازی Runtime |
-| 17 | P2 | [ ] | backend آماده؛ گسترش custom provider به Chat نیازمند تصمیم مالک است | مستقل |
 | 22 | P1 | [~] | Android SAF picker، MIME واقعی و basename امن برای پیوست‌ها | مستقل |
 | 23 | P1 | [ ] | نمایش یکپارچهٔ فهرست گفتگوها در Sidebar و تغییر نام Chats به List | مستقل |
 
@@ -360,38 +359,7 @@
 
 ## 17. BUG-017 — قرارداد عمومی Thinking Effort و اتصال به مدل/Provider
 
-**اولویت:** P2 — متوسط  
-**پلتفرم:** Windows و Android؛ انتخاب مدل و routeهای Provider  
-**وضعیت:** [ ] — پیاده‌سازی backend تکمیل؛ گسترش به custom providerهای Chat مسدود به تصمیم مالک  
-**ارجاع قبلی:** درخواست مالک برای اعمال Effort روی مدل‌های پشتیبانی‌شده، نه فقط Helium
-
-**اصلاحات انجام‌شده:**
-- `ThinkingEffort` نوع‌دار با سطوح Minimal/Low/Medium/High/XHigh به Route و ModelRequest اضافه شد.
-- Gateway Effort را فقط از Route همان درخواست منتقل می‌کند؛ state سراسری و Mutex قبلی حذف و تست جداسازی درخواست‌ها اضافه شد.
-- Host انتخاب Effort را از catalog به مدل دقیق route متصل می‌کند.
-- Gemini، OpenAI و Anthropic هرکدام whitelist مدل/level مستقل دارند؛ پارامتر native فقط برای endpoint/model پشتیبانی‌شده ارسال می‌شود. OpenAI-compatible proxyها پارامتر اختصاصی OpenAI نمی‌گیرند.
-- Minimal در مدل Gemini که پشتیبانی نمی‌کند به پایین‌ترین level مجاز تبدیل می‌شود؛ rolling aliasهایی که باید default provider را حفظ کنند، پارامتر صریح نمی‌گیرند.
-- UI picker برای مدل‌های Gemini با backend هم‌تراز شد؛ aliasهای default-only کنترل بی‌اثر نشان نمی‌دهند.
-
-**شواهد آزمون:**
-- UI workflow: ۲۲۰ تست JavaScript موفق، typecheck، bridge contract و production build موفق روی commit `2a00ecd6b14734f170ef1f761a79ed6be95509f4`.
-- Gemini Provider Reliability: تست‌های Provider/Gateway روی Ubuntu و Windows موفق روی commit `6b63dcff5919e59c0273e96c2252fafbbe1acb55`.
-- Android Release APK روی commit `45369e5f8f3b8ab56f8fc874f4065b6a1eeec6c7` ساخته و package ID/certificate بررسی شد.
-- Windows integration چند fixture و قرارداد IPC را آشکار کرد که اصلاح شده‌اند؛ اجرای نهایی روی HEAD جدید هنوز در جریان است.
-
-**باقی‌مانده و تصمیم لازم:**
-- Chat planner فعلی به‌صورت fail-closed فقط routeهای Google را برای نقش `surface` مجاز می‌کند.
-- بازکردن routeهای OpenAI/Anthropic در Chat، متن گفتگو و پیوست‌های کاربر را به سرویس‌دهندهٔ خارجی دیگری می‌فرستد؛ این یک تغییر سیاست حریم خصوصی/شبکه است و بدون تصمیم صریح مالک نباید allowlist را گسترش داد.
-- تا زمان تصمیم مالک، adapterهای OpenAI/Anthropic در سطح backend قرارداد و تست دارند، اما از مسیر عادی Chat UI قابل انتخاب نیستند. مدل‌های Gemini فعلی در UI به‌درستی Effort می‌گیرند.
-
-**پذیرش برای بستن کامل:**
-- مالک مشخص کند آیا custom providerهای از قبل پیکربندی‌شده مجازند متن Chat را دریافت کنند یا خیر.
-- در صورت اجازه، planner، capability contract و UI picker با opt-in روشن و تست رضایت/شبکه گسترش یابد؛ در صورت عدم اجازه، محدودهٔ نهایی به routeهای Google محدود و همین سیاست مستند بماند.
-
-## 19. BUG-019 — دکمهٔ بلندگوی پیام از مسیر TTS مستقل استفاده نمی‌کند
-
-**اولویت:** P1 — زیاد  
-**پلتفرم:** Windows و Android؛ Chat و پخش متن پیام  
+**اولویت:** P2 — متوسط  *پلتفرم:** Windows و Android؛ Chat و پخش متن پیام  
 **وضعیت:** [~]  
 **برداشته‌شده توسط:** کلاود (۱ ژانویهٔ ۲۰۲۷)  
 **گزارش مالک (۱ ژانویهٔ ۲۰۲۷):** با لمس آیکون بلندگوی پیام، به‌جای خواندن متن پیام خطای `No Voice session is active` نمایش داده می‌شود.
