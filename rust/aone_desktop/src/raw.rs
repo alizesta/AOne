@@ -73,6 +73,9 @@ pub const MIN_HOLD_MS: u64 = 50;
 pub const MAX_HOLD_MS: u64 = 5_000;
 /// Most modifier keys held in one chord.
 pub const MAX_CHORD_MODIFIERS: usize = 4;
+/// Default duration for a left-button drag transition on Windows.
+#[cfg(windows)]
+pub(crate) const DEFAULT_DRAG_DURATION_MS: u64 = 240;
 /// Default time for a natural cursor transition.
 pub const DEFAULT_MOVE_DURATION_MS: i64 = 240;
 /// Smooth movement is bounded so a model cannot leave input running indefinitely.
