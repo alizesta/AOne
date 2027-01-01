@@ -31,8 +31,10 @@ pub fn prefer_model(mut plan: Vec<Route>, model: &str) -> Vec<Route> {
     };
     let chosen = match plan.iter().position(|r| r.is_google && r.model.eq_ignore_ascii_case(model)) {
         Some(at) => plan.remove(at),
-        None => Route { id: format!("{}-chosen-{model}", base.id), model: model.to_owned(), ..base 
-            thinking_effort: None,
+        None => Route {
+            id: format!("{}-chosen-{model}", base.id),
+            model: model.to_owned(),
+            ..base
         },
     };
     plan.insert(0, chosen);
