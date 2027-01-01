@@ -30,11 +30,22 @@ fn io(e: std::io::Error) -> SkillError {
 pub struct FileSkillSettingsStore {
     path: PathBuf,
     legacy_settings: Option<PathBuf>,
+    legacy_state: Option<PathBuf>,
 }
 
 impl FileSkillSettingsStore {
     pub fn new(path: impl Into<PathBuf>) -> Self {
-        Self { path: path.into(), legacy_settings: None }
+        Self {
+            path: path.into(),
+            legacy_settings: None,
+            legacy_state: None,
+        }
+    }
+
+    /// One-time, read-only import source (the previous Host-owned `skills_state.json`).
+    pub fn with_legacy_state_file(mut self, path: impl Into<PathBuf>) -> Self {
+        self.legacy_state = Some(path.into());
+        self
     }
 
     /// One-time, read-only import source (the old `settings.json` with a `shared_skills` bucket).
@@ -84,16 +95,27 @@ impl FileSkillSettingsStore {
     }
 
     fn read_legacy(&self) -> Option<SkillSettings> {
-        let path = self.legacy_settings.as_ref()?;
-        let meta = fs::metadata(path).ok()?;
-        if !meta.is_file() || meta.len() > MAX_LEGACY_BYTES {
-            return None;
+        // Prefer the old Host-owned file when present; unlike the Settings bucket it already
+        // contains the canonical per-character enablement shape. Never delete either source.
+        if let Some(path) = &self.legacy_state {
+            if let Some(doc) = read_bounded_json(path, MAX_LEGACY_BYTES) {
+                return Some(SkillSettings::from_value(Some(&doc)));
+            }
         }
-        let doc: Value = serde_json::from_str(&fs::read_to_string(path).ok()?).ok()?;
-        Some(SkillSettings::from_value(Some(doc.get(SETTINGS_KEY)?)))
+        let path = self.legacy_settings.as_ref()?;
+        let doc = read_bounded_json(path, MAX_LEGACY_BYTES)?;
+        Some(SkillSettings::from_value(doc.get(SETTINGS_KEY)))
     }
 
-    /// Write-then-rename; the previous file stays intact when anything fails.
+    fn read_bounded_json(path: &Path, max_bytes: u64) -> Option<Value> {
+    let meta = fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() > max_bytes {
+        return None;
+    }
+    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
+}
+
+/// Write-then-rename; the previous file stays intact when anything fails.
     pub fn save(&self, settings: &SkillSettings) -> Result<(), SkillError> {
         let doc = json!({"version": ENABLEMENT_VERSION, SETTINGS_KEY: settings.to_value()});
         let mut tmp = self.path.clone().into_os_string();
