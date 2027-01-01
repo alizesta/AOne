@@ -329,9 +329,10 @@ abstract class KiraActivity : TauriActivity() {
 
   private fun dispatchAndroidFiles(files: JSONArray, errors: JSONArray) {
     val payload = JSONObject().put("files", files).put("errors", errors).toString()
+    val encoded = Base64.encodeToString(payload.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
     runOnUiThread {
       speechWebView?.evaluateJavascript(
-        "window.dispatchEvent(new CustomEvent('aone-android-files',{detail:$payload}))",
+        "(()=>{const raw=atob('$encoded');const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));const detail=JSON.parse(new TextDecoder().decode(bytes));window.dispatchEvent(new CustomEvent('aone-android-files',{detail}));})()",
         null
       )
     }
