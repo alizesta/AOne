@@ -456,3 +456,17 @@
 - برچسب **Chats** در UI به **List** تغییر کرده باشد و برچسب **Chat** بدون تغییر باقی بماند.
 - انتخاب یک گفتگو از فهرست در هر یک از این بخش‌ها همان گفتگوی درست را باز کند.
 - تست‌های مرتبط UI و typecheck اجرا شوند و نتیجهٔ واقعی ثبت شود.
+
+
+---
+
+## Build warning cleanup — ۲ ژانویهٔ ۲۰۲۷
+
+**منبع:** لاگ build محلی ارائه‌شده توسط مالک؛ دو هشدار `dead_code` در `aone-host`.
+
+- `bootstrap.rs`: فیلد `voice_history_writer` برای نگه‌داشتن عمر worker و اجرای `Drop` لازم است؛ به `_voice_history_writer` تغییر نام یافت و دلیل حفظ lifetime مستند شد. worker و منطق drain حذف نشده‌اند.
+- `vision_runtime.rs`: فیلد `capture` تکراری بود، چون `VisionLiveController` خودش مالک capture handle است و وضعیت capture از `vision.capture_available()` خوانده می‌شود. فیلد و پارامتر constructor حذف و call siteها/تست‌ها هماهنگ شدند.
+
+**تغییرات سورس:** `1d05b8c` و `6beb158` روی `new-main`.
+
+**وضعیت تأیید:** محتوای هر دو فایل و call siteهای constructor پس از commit دوباره خوانده و بررسی شد. اجرای `cargo check` / `cargo test` و تأیید حذف هشدارها در build واقعی هنوز انجام نشده؛ این مورد تا دریافت نتیجهٔ build بسته محسوب نمی‌شود.
