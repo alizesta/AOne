@@ -3,9 +3,9 @@
 use crate::brain_reflection::{ModelReflector, ReflectionTurn};
 use crate::chat_tools::{Approver, ToolContext, ToolFactory};
 use aone_app::brain::{BrainSettings, PromptRouteInfo, PromptRouteKind, UserNameReader};
-use aone_app::character_profile_bootstrap::default_aone;
 use aone_app::brain_runtime::BrainHandle;
 use aone_app::cancel::{CancelToken, Outcome, RequestRegistry};
+use aone_app::character_profile_bootstrap::default_aone;
 use aone_app::character_profiles::{
     CharacterProfileHandle, CharacterProfileRepository, ProfileDataCleaner,
 };
@@ -1559,7 +1559,9 @@ mod emotion_prompt_context_tests {
     #[test]
     fn missing_profile_prompt_uses_the_canonical_aone_a1_avan_identity() {
         let prompt = super::profile_prompt_or_default(None);
-        assert!(prompt.contains("AOne, A1, and Avan are alternate names for this same single identity"));
+        assert!(
+            prompt.contains("AOne, A1, and Avan are alternate names for this same single identity")
+        );
     }
 
     #[test]
