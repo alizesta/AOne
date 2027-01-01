@@ -17,6 +17,11 @@ import {
   flushPendingStreamText
 } from "./stream-buffer.js";
 import { stripInternalEmotionPrefix } from "./display-text.js";
+import {
+  attachmentExtension,
+  attachmentMime,
+  normalizeAttachmentName
+} from "./attachment-file.js";
 
 import { mergeSupplementalMessages } from "./message-threading.js";
 import { createLocalIdGenerator } from "./local-id.js";
@@ -769,12 +774,12 @@ export default function ChatWorkspace({ locale = "fa" }) {
       const added = [];
       let addedBytes = 0;
       for (const file of files) {
-        const dot = file.name.lastIndexOf(".");
-        const extension = dot >= 0 ? file.name.slice(dot).toLowerCase() : "";
+        const name = normalizeAttachmentName(file.name);
+        const extension = attachmentExtension(name);
         if (!SUPPORTED_ATTACHMENT_EXTENSIONS.has(extension)) {
-          throw new Error(fa ? "این نوع فایل پشتیبانی نمی‌شود: " + file.name : "Unsupported file type: " + file.name);
+          throw new Error(fa ? "این نوع فایل پشتیبانی نمی‌شود: " + name : "Unsupported file type: " + name);
         }
-        if (!file.size) throw new Error(fa ? "فایل خالی قابل پیوست نیست: " + file.name : "Empty files cannot be attached: " + file.name);
+        if (!file.size) throw new Error(fa ? "فایل خالی قابل پیوست نیست: " + name : "Empty files cannot be attached: " + name);
         const kind = IMAGE_ATTACHMENT_EXTENSIONS.has(extension) ? "image" : "file";
         const maxBytes = kind === "image" ? MAX_IMAGE_ATTACHMENT_BYTES : MAX_FILE_ATTACHMENT_BYTES;
         if (file.size > maxBytes) {
@@ -784,16 +789,16 @@ export default function ChatWorkspace({ locale = "fa" }) {
         if (existingBytes + addedBytes > MAX_ATTACHMENT_TOTAL_BYTES) {
           throw new Error(fa ? "مجموع پیوست‌ها نباید بیشتر از ۳ مگابایت باشد." : "Combined attachments must not exceed 3 MB.");
         }
-        const b64 = kind === "image" ? await readFileAsBase64(file) : "";
-        const text = kind === "file" ? await readFileAsText(file) : "";
+        const b64 = kind === "image" ? await readFileAsBase64(file, name) : "";
+        const text = kind === "file" ? await readFileAsText(file, name) : "";
         const attachment = {
           id: nextLocalId("attachment"),
-          name: file.name,
+          name,
           kind,
           b64,
           text,
           size: file.size,
-          mime: file.type || (kind === "image" ? "image/*" : "text/plain")
+          mime: attachmentMime(name, file.type)
         };
         const candidate = [...attachments, ...added, attachment];
         const wireBytes = new TextEncoder().encode(JSON.stringify(candidate)).byteLength;
