@@ -18,6 +18,26 @@ impl SqliteChatStore {
         let mut con = self.con();
         // One commit (one disk sync) per message, and never half a message.
         let tx = con.transaction().map_err(e)?;
+        if let Some(turn_id) = turn {
+            // Replayed Live delivery returns the committed row instead of creating a duplicate.
+            // Role is part of the key because user and assistant messages share one turn ID.
+            let existing: Option<i64> = tx
+                .query_row(
+                    "SELECT id FROM messages
+                     WHERE character_id=? AND conversation_id=? AND role=?
+                       AND json_valid(metadata)
+                       AND json_extract(metadata,'$.turn_id')=?
+                     ORDER BY id ASC LIMIT 1",
+                    params![character, conversation, role, turn_id],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(e)?;
+            if let Some(id) = existing {
+                tx.commit().map_err(e)?;
+                return Ok(id as u64);
+            }
+        }
         tx.execute(
             "INSERT INTO messages(role, content, created_at, character_id, conversation_id, metadata, status) VALUES (?, ?, datetime('now'), ?, ?, ?, 'complete')",
             params![
