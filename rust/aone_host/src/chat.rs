@@ -301,6 +301,7 @@ fn compaction_model_request(history: Vec<Message>, timeout: Duration) -> ModelRe
         replay_policy: ReplayPolicy::ReadOnly,
         timeout,
         minimal_thinking: false,
+        thinking_effort: None,
     }
 }
 
