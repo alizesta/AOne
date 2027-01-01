@@ -39,6 +39,7 @@ fn openai_effort_level(
     provider: &str,
     model: &str,
     effort: ThinkingEffort,
+    has_tools: bool,
 ) -> Option<&'static str> {
     if !provider.eq_ignore_ascii_case("openai") {
         return None;
