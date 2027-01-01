@@ -809,7 +809,7 @@ impl ModelProvider for GeminiProvider {
                 // Everything but 1.x/2.x, including names without a number
                 // (gemini-helium, gemini-flash-latest), which point at signature models.
                 !(model.starts_with("gemini-1") || model.starts_with("gemini-2"))
-                    || q.thinking_effort.is_some()
+
             };
             let calls: Vec<Value> = history
                 .iter()
@@ -841,11 +841,13 @@ impl ModelProvider for GeminiProvider {
             let decls: Vec<Value> = tools.iter().map(gemini_function_declaration).collect();
             body["tools"] = json!([{"functionDeclarations": decls}]);
         }
-        let thinking = request_thinking_config(
-            &model,
-            q.minimal_thinking || route.minimal_thinking,
-            (!q.minimal_thinking).then_some(q.thinking_effort).flatten(),
-        );
+        let minimal_thinking = q.minimal_thinking || route.minimal_thinking;
+        let selected_effort = if minimal_thinking {
+            None
+        } else {
+            q.thinking_effort
+        };
+        let thinking = request_thinking_config(&model, minimal_thinking, selected_effort);
         if let Some(thinking_config) = thinking {
             body["generationConfig"] = json!({"thinkingConfig": thinking_config});
         }
@@ -877,7 +879,10 @@ impl ModelProvider for GeminiProvider {
                 .map(|(_, key)| *key)
                 .unwrap_or_default();
             let label = format!("google-key-{position}");
-            let wait = silence_limit(q.thinking_effort, q.timeout);
+            let wait = silence_limit(
+            selected_effort.filter(|effort| effort_supported(&model, *effort)),
+            q.timeout,
+        );
             let agent = guarded_agent(
                 &url,
                 wait.min(std::time::Duration::from_secs(5)),
