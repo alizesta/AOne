@@ -1893,6 +1893,7 @@ fn apply_route_preferences(
 #[cfg(test)]
 mod live_history_writer_tests {
     use super::*;
+    use crate::chat::ChatStore;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[test]
@@ -1913,7 +1914,8 @@ mod live_history_writer_tests {
     #[test]
     fn live_history_writer_drains_queued_turns_before_shutdown() {
         let directory = tempfile::tempdir().unwrap();
-        let store = Arc::new(SqliteChatStore::open(directory.path().join("chat.db")).unwrap());
+        let database = directory.path().join("chat.db");
+        let store = Arc::new(SqliteChatStore::open(&database).unwrap());
         let voice_store: Arc<dyn crate::chat::ChatStore> = store.clone();
         let (writer, sender) = VoiceHistoryWriter::spawn(Arc::clone(&store), voice_store);
         sender.send(LiveHistoryTurn {
