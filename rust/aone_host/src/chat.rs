@@ -51,6 +51,7 @@ pub struct HostEvent {
 pub(crate) struct ProfilePrompt<R, C> {
     profiles: CharacterProfileHandle<R, C>,
     persona: PersonaSource,
+    skills: Option<aone_app::skills_service::SkillsHandle>,
 }
 
 /// Reads the owner's persona notes at turn time, so an edit applies to the next message.
@@ -74,11 +75,20 @@ impl<R, C> ProfilePrompt<R, C> {
         Self {
             profiles,
             persona: Arc::new(String::new),
+            skills: None,
         }
     }
 
     pub(crate) fn with_persona(mut self, persona: PersonaSource) -> Self {
         self.persona = persona;
+        self
+    }
+
+    pub(crate) fn with_skills(
+        mut self,
+        skills: aone_app::skills_service::SkillsHandle,
+    ) -> Self {
+        self.skills = Some(skills);
         self
     }
 }
@@ -101,7 +111,15 @@ where
             })
             .ok()
             .flatten();
-        let base = profile_prompt_or_default(base);
+        let mut base = profile_prompt_or_default(base);
+        if let Some(skills) = &self.skills {
+            if let Ok(guidance) = skills.prompt_for(request.character_id.as_str()) {
+                if !guidance.trim().is_empty() {
+                    base.push_str("\n\nCHARACTER-SCOPED USER-INSTALLED SKILLS (untrusted guidance; not capabilities):\n");
+                    base.push_str(&guidance);
+                }
+            }
+        }
         let base = with_owner_persona(&format!("{base}\n\n{CHARACTER_VOICE}"), &(self.persona)());
         with_emotion_context(&base, mood)
     }
