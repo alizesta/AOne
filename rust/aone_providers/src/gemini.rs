@@ -427,6 +427,13 @@ fn request_thinking_config(
     effort
         .filter(|level| effort_supported(model, *level))
         .map(|level| level_config(model, level))
+        // Minimal is not a legal explicit level on some generations (for example Gemini 4);
+        // use that model family's documented lowest tier instead of silently ignoring the pick.
+        .or_else(|| {
+            (effort == Some(ThinkingEffort::Minimal))
+                .then(|| minimal_thinking_config(model))
+                .flatten()
+        })
         .or_else(|| minimal.then(|| minimal_thinking_config(model)).flatten())
         .or_else(|| default_thinking_config(model))
 }
