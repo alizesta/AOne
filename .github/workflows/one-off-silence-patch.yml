@@ -1,0 +1,58 @@
+name: One-off chat silence patch
+on:
+  push:
+    branches: [new-main]
+    paths: [.github/workflows/one-off-silence-patch.yml]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Apply, verify and commit
+        run: |
+          cat > /tmp/change.patch <<'PATCH'
+          --- a/rust/aone_providers/src/gemini.rs	2027-01-01 06:52:37.286966118 +0330
+          +++ b/rust/aone_providers/src/gemini.rs	2027-01-01 06:52:37.293750083 +0330
+          @@ -346,6 +346,16 @@
+               *PICKED_THINKING.lock().unwrap_or_else(|e| e.into_inner()) = picked;
+           }
+           
+          +/// How long one call may stay silent before the next model is tried. Deep thinking the owner
+          +/// asked for keeps the caller's full limit.
+          +fn silence_limit(model: &str, limit: std::time::Duration) -> std::time::Duration {
+          +    const CHAT_SILENCE: std::time::Duration = std::time::Duration::from_secs(40);
+          +    let deep = PICKED_THINKING.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(
+          +        |(picked, level)| picked.eq_ignore_ascii_case(model) && matches!(*level, "HIGH" | "XHIGH"),
+          +    );
+          +    if deep { limit } else { limit.min(CHAT_SILENCE) }
+          +}
+          +
+           /// `None` unless a level was picked for exactly this model.
+           fn picked_thinking_config(model: &str) -> Option<Value> {
+               let guard = PICKED_THINKING.lock().unwrap_or_else(|e| e.into_inner());
+          @@ -828,10 +838,11 @@
+                           .map(|(_, key)| *key)
+                           .unwrap_or_default();
+                       let label = format!("google-key-{position}");
+          +            let wait = silence_limit(&model, q.timeout);
+                       let agent = guarded_agent(
+                           &url,
+          -                q.timeout.min(std::time::Duration::from_secs(5)),
+          -                q.timeout,
+          +                wait.min(std::time::Duration::from_secs(5)),
+          +                wait,
+                           true,
+                           true,
+                           cancel,
+          PATCH
+          git apply /tmp/change.patch
+          test "$(git hash-object rust/aone_providers/src/gemini.rs)" = "86208d9417428454234910bd7cc0991ad73408d2"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "fix(chat): give up on a silent Gemini model after 40 s, not 120 s" \
+            -m "High and XHigh effort keep the full limit." \
+            -m $'Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01KTVDCAJzrbUcAEuT7XS2CE'
+          git pull --rebase origin new-main
+          git push origin HEAD:new-main
