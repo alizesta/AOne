@@ -162,6 +162,9 @@ pub struct Attempt {
     pub result: String,
 }
 
+/// How long a silent model is skipped, so the next messages do not wait for it again.
+const STALLED_COOLDOWN: Duration = Duration::from_secs(180);
+
 /// Transport-level interruptions of an otherwise healthy generation. Only these may be resumed
 /// on another route after text was already shown; permanent failures (blocked, truncated,
 /// credentials) still end the turn.
@@ -404,7 +407,7 @@ impl ModelGateway {
         let mut partial = String::new();
         let mut last: Option<ProviderError> = None;
         let mut notified = false;
-        for route in plan {
+        for (index, route) in plan.iter().enumerate() {
             if cancel.load(Ordering::SeqCst) {
                 return (TurnOutcome::Cancelled { partial }, attempts);
             }
@@ -489,8 +492,12 @@ impl ModelGateway {
                         }
                         // An exhausted quota answers the same way at once: retrying only spends
                         // another request and delays the next route.
+                        // A model that stayed silent is not asked again while another one can answer.
+                        let stalled = err.kind == "timeout"
+                            && plan[index + 1..].iter().any(|next| self.gated(next).is_none());
                         if verdict.retry_same_target
                             && err.kind != "quota"
+                            && !stalled
                             && tries < self.config.same_target_retries
                         {
                             tries += 1;
@@ -506,10 +513,11 @@ impl ModelGateway {
                                 },
                             );
                         } else {
-                            self.state.set_cooldown(
-                                &route.id,
-                                now + self.limits_for(&route.id).cooldown.unwrap_or(self.config.cooldown),
-                            );
+                            let mut wait = self.limits_for(&route.id).cooldown.unwrap_or(self.config.cooldown);
+                            if stalled {
+                                wait = wait.max(STALLED_COOLDOWN);
+                            }
+                            self.state.set_cooldown(&route.id, now + wait);
                         }
                         if !notified && partial.is_empty() {
                             if let Some(notice) = &self.recovery_notice {

@@ -413,6 +413,25 @@ fn repeatable_request_retries_same_target_once() {
 }
 
 #[test]
+fn a_silent_model_is_not_asked_twice_while_another_can_answer() {
+    let (g, f, clock) = gw(
+        vec![
+            ("a", Err(ProviderError::new("timeout", "t", true))),
+            ("b", Ok((vec![], "first".into()))),
+            ("b", Ok((vec![], "second".into()))),
+        ],
+        None,
+    );
+    let (o, _) = g.run(&plan(), &mreq(true), &AtomicBool::new(false), &mut |_| {});
+    assert!(matches!(o, Outcome::Completed { .. }));
+    // The next message does not wait for the silent model again.
+    clock.advance(Duration::from_secs(60));
+    let (_, attempts) = g.run(&plan(), &mreq(true), &AtomicBool::new(false), &mut |_| {});
+    assert_eq!(attempts[0].result, "route_cooldown");
+    assert_eq!(*f.calls.lock().unwrap(), ["a", "b", "b"]);
+}
+
+#[test]
 fn partial_output_failure_does_not_fail_over() {
     struct Half;
     impl ModelProvider for Half {
