@@ -40,29 +40,17 @@ export function installAndroidShell(doc = document) {
   // Pin the app grid to the actually visible area so the composer and bottom tabs remain reachable.
   const view = doc.defaultView;
   const visual = view?.visualViewport;
-  let widestViewport = 0;
-  let viewportWidth = Number(view?.innerWidth || 0);
   const updateVisibleViewport = () => {
     const fallback = Number(view?.innerHeight || 0);
     const measured = Number(visual?.height || fallback);
-    const height = Math.round(Math.max(200, Math.min(fallback || measured, measured)));
-    const width = Number(view?.innerWidth || 0);
-    if (width !== viewportWidth) {
-      viewportWidth = width;
-      widestViewport = Math.max(fallback, measured);
-    } else {
-      widestViewport = Math.max(widestViewport, fallback, measured);
-    }
+    const height = Math.round(Math.max(240, Math.min(fallback || measured, measured)));
     if (height > 0) root.style.setProperty("--aone-android-visible-height", height + "px");
-    const editing = Boolean(doc.activeElement?.matches("input, textarea, [contenteditable=true]"));
-    root.classList.toggle("aone-keyboard-open", editing && widestViewport - height > 100);
+    root.classList.toggle("aone-keyboard-open", fallback > 0 && measured < fallback - 80);
   };
   updateVisibleViewport();
   view?.addEventListener("resize", updateVisibleViewport, { passive: true });
   visual?.addEventListener("resize", updateVisibleViewport, { passive: true });
   visual?.addEventListener("scroll", updateVisibleViewport, { passive: true });
-  doc.addEventListener("focusin", updateVisibleViewport);
-  doc.addEventListener("focusout", () => view?.setTimeout(updateVisibleViewport, 80));
 
   const TABS = ".aone-side > button:not(.aone-theme-toggle, .aone-mobile-chats)";
   const reduced = () => Boolean(doc.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
