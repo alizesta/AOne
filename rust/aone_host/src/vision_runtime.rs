@@ -417,7 +417,7 @@ mod tests {
         let capture = capture_service.handle();
         let vision = VisionLiveController::new(capture.clone(), voice.clone());
         let enabled: EyeModeEnabledReader = Arc::new(|| Ok(true));
-        let guidance = VisionRuntimeGuidance::new(voice, vision, capture, enabled);
+        let guidance = VisionRuntimeGuidance::new(voice, vision, enabled);
         let context = ToolContext::new(
             "ren".to_owned(),
             "session".to_owned(),

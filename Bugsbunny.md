@@ -20,11 +20,8 @@
 | 5 | P1 | [~] | خطای موقت IPC نباید کل Live Vision را متوقف کند | 3 و 4 |
 | 6 | P1 | [~] | صحت وضعیت و تحویل واقعی Live Vision | 2 تا 5 |
 | 7 | P1 | [~] | تشخیص قطعی HTTP 400 / INVALID_ARGUMENT | مستقل |
-| 8 | P1 | [~] | عنوان موضوعیِ تدریجی با حفظ rename دستی | مستقل |
 | 9 | P1 | [~] | کندی، بسته‌شدن درخواست و تشخیص علت | مستقل |
 | 10 | P1 | [~] | retrieval کاندیدمحور و embedding محدود در Memory؛ wiring production/Live باقی است | مستقل |
-| 13 | P1 | [a] | گزارش صحیح شکست ذخیرهٔ پاسخ دستیار | مستقل |
-| 14 | P1 | [~] | صف بدون drop، retry، idempotency و drain تاریخچهٔ Live | مستقل |
 | 16 | P1 | [~] | اتصال end-to-end کتابخانهٔ Skills به نصب و prompt | یکپارچه‌سازی Runtime |
 | 22 | P1 | [a] | Android SAF picker، MIME واقعی و basename امن برای پیوست‌ها | پذیرش عملی مالک |
 | 23 | P1 | [a] | نمایش یکپارچهٔ فهرست گفتگوها در Sidebar و تغییر نام Chats به List | پذیرش بصری مالک در Windows و Android |
@@ -219,31 +216,6 @@
 
 ---
 
-## 8. BUG-008 — عنوان موضوعیِ تدریجی با حفظ rename دستی
-
-**اولویت:** P1 — زیاد  
-**پلتفرم:** Windows و Android  
-**وضعیت:** [~]  
-**اصلاح تکمیلی (۲ ژانویهٔ ۲۰۲۷):** حذف عبارت‌های آغازین اکنون فقط در مرز واژه/پس از فاصله یا نشانه‌گذاری انجام می‌شود؛ بنابراین واژه‌هایی مانند `history` و `high` دیگر به‌اشتباه کوتاه نمی‌شوند. تست‌های regression برای این موارد و حذف درست `Hi,` اضافه شدند (commit `b5f8ce9`). **اجرای تست‌ها هنوز انجام نشده**؛ این محیط checkout محلی قابل‌اجرا ندارد و برای commit نیز run خودکار Actions برنگشت. BUG-008 تا اجرای Cargo test مربوط به SQLite باز می‌ماند.
-**ارجاع قبلی:** BUG-124
-
-**واقعیت مسیر قبلی:** عنوان خودکار در SQLite ذخیره می‌شد، اما فقط از ۴۰ نویسهٔ اول اولین پیام معنادار ساخته می‌شد و بعداً بهبود نمی‌یافت. rename دستی نیز از طریق `chat.update_conversation` به SQLite می‌رسید.
-
-**اصلاح انجام‌شده:**
-- با هر پیام کاربر، یک انتخاب‌گر قطعی و محدود، حداکثر ۸ پیام اول کاربر (هرکدام حداکثر ۵۱۲ نویسه) را بررسی می‌کند و پیام موضوعی‌تر را برای عنوان کوتاه انتخاب می‌کند.
-- بررسی داخل تراکنش append و بدون فراخوانی مدل، شبکه یا اسکن کل تاریخچه انجام می‌شود.
-- منبع عنوان در metadata داخلی گفتگو ثبت می‌شود: عنوان خودکار قابل refinement است؛ `chat.update_conversation` با تغییر title، مالکیت را `manual` می‌کند و هیچ refinement بعدی آن را بازنویسی نمی‌کند.
-- عنوان دستی اولیه‌ای که از قبل وجود دارد و marker ندارد، حفظ می‌شود. عنوان‌های خودکار قدیمی نیز با الگوریتم قبلی شناسایی می‌شوند تا پس از ادامهٔ گفتگو بتوانند به‌روزرسانی شوند.
-- metadata معتبر دیگر حفظ می‌شود؛ marker در همان JSON metadata ذخیره می‌شود و به UI افشا نمی‌شود.
-
-**آزمون‌های regression اضافه‌شده:**
-- سلام و دستور slash عنوان تولید نکنند؛ عبارت‌های آغازین رایج حذف شوند.
-- عنوان خودکار با روشن‌شدن موضوع در پیام‌های بعدی بهتر شود.
-- rename دستی پس از پیام‌های جدید ثابت بماند.
-- عنوان سفارشی موجود بدون marker دست‌نخورده بماند.
-
-**پذیرش باقی‌مانده:** تست‌های Cargo مربوط به SQLite باید اجرا شوند؛ CI فعلی برای Windows و Android هنوز در صف است. پس از PASS، سناریوی rename و عنوان فارسی/انگلیسی روی هر دو UI نیز باید تأیید شود.
-
 ## 9. BUG-009 — کندی، بسته‌شدن درخواست و تشخیص علت بدون شاهد
 
 **اولویت:** P1 — زیاد  
@@ -299,45 +271,6 @@
 - هیچ query prompt یا Live startup، corpus کامل Fact/Summary را scan نکند.
 - deadline و cancellation کل مسیر و benchmark ۱k/۱۰k/۱۰۰k ثبت شوند.
 - تست‌های semantic relevance، identity pinning، expiry، version mismatch، provider unavailable، cancellation و isolation روی مسیر production اجرا شوند.
-
-## 13. BUG-013 — شکست ذخیرهٔ پاسخ دستیار پنهان می‌شود و درخواست موفق اعلام می‌شود
-
-**اولویت:** P1 — زیاد  
-**پلتفرم:** Windows و Android؛ Chat  
-**وضعیت:** [a] — فقط تصمیم مالک دربارهٔ محدودیت پایین باقی است  
-**برداشته‌شده توسط:** کلاود ۳ (۱ ژانویه ۲۰۲۷)  
-
-**شواهد قطعی:** در rust/aone_host/src/chat/worker.rs شاخهٔ Run::Completed شکست store.append_turn برای پیام assistant را فقط به reply_saved=false تبدیل می‌کند. با این حال همان مسیر finish(Status::Completed, request_completed, Outcome::Completed, ...) را اجرا می‌کند و خطای persistence را منتشر نمی‌کند.
-
-**اثر:** متن لحظه‌ای در UI دیده می‌شود، اما بعد از refresh/restart در تاریخچه نیست؛ telemetry هم درخواست را موفق می‌شمارد.
-
-**کار لازم:** model_completed و assistant_persisted جدا ثبت شوند؛ failure با request_id به UI/telemetry برسد؛ retry ذخیره idempotent و بدون پیام تکراری باشد؛ متن پاسخ برای بازیابی امن نگه داشته شود.
-
-**پذیرش:** با تزریق شکست append_turn، ذخیره‌شدن موفق گزارش نشود؛ reconnect وضعیت قابل بازیابی داشته باشد؛ retry یک پیام assistant بیشتر نسازد.
-
-**انجام شد (کلاود ۳):** ذخیره تا سه بار تکرار می‌شود و اگر نشود درخواست با `reply_not_saved` ناموفق است. محدودیت: پاسخِ ذخیره‌نشده فقط روی صفحه می‌ماند و با بستن برنامه از دست می‌رود.
-
-## 14. BUG-014 — جلوگیری از گم‌شدن turnهای تاریخچهٔ Live
-
-**اولویت:** P1 — زیاد  
-**پلتفرم:** Windows و Android؛ تاریخچه و Memory مکالمهٔ Live  
-**وضعیت:** [~]
-
-**واقعیت قبلی:** `install_composite_tools` از `sync_channel(256)` و `try_send` استفاده می‌کرد؛ صف پر یا receiver قطع‌شده turn را دور می‌انداخت. Writer هم روی خطای `create_conversation` یا `ChatStore::append` فقط log می‌کرد و retry نداشت.
-
-**اصلاحات انجام‌شده:**
-- transcript eventهای Gemini Live اکنون `turn_id` پایدار و یکتا دارند و ID مشترک user/assistant در همان turn است.
-- `TurnRecorder` این شناسه را تا Host writer عبور می‌دهد؛ event بدون شناسه ثبت نمی‌شود.
-- صف محدود و قابل‌پرشدن با `mpsc::channel` جایگزین شد؛ enqueue دیگر به علت ظرفیت صف turn را drop نمی‌کند و منتظر نوشتن دیسک هم نمی‌ماند.
-- Writer برای ایجاد conversation و ذخیرهٔ transcript تا پنج بار با backoff محدود retry می‌کند. شکست نهایی با `live_history.persist_turn` و trace ID همان turn به‌صورت وضعیت `failed` ثبت می‌شود.
-- `ChatStore::append_turn` اکنون برای همان character، conversation، role و turn ID idempotent است؛ تکرار تحویل، ردیف تکراری نمی‌سازد و user/assistant می‌توانند ID مشترک turn داشته باشند.
-- Writer در مالکیت Host نگهداری می‌شود؛ پس از خاموشی Runtime و آزادشدن sender، drop کنترل‌شده صف باقی‌مانده را drain و thread را join می‌کند.
-- تست regression برای append تکراری، retry خطای موقت و drain هنگام shutdown افزوده شده است.
-
-**محدودیت باقی‌مانده:**
-این queue درون‌حافظه‌ای است. اگر خود فرایند پس از enqueue و پیش از commit SQLite crash کند یا برق قطع شود، رکورد صف به‌تنهایی durable نیست و پس از restart قابل replay نیست. برای تضمین crash-durable، هنوز outbox/spool پایدار روی دیسک با replay و acknowledgement لازم است. در صورت شکست دائمی پس از پنج retry، وضعیت failed با trace ID ثبت می‌شود و turn بی‌صدا حذف نمی‌شود.
-
-**پذیرش باقی‌مانده:** اجرای تست‌های Rust/CI روی Windows و Android؛ آزمون کندی writer، disk full/permission/corruption، crash قبل از commit، replay و بررسی Memory observation پس از retry. تا اضافه‌شدن outbox پایدار و آزمون crash، این مورد باز می‌ماند.
 
 ## 16. BUG-016 — کتابخانهٔ Skills به نصب و prompt واقعی Chat/Live متصل نیست
 
