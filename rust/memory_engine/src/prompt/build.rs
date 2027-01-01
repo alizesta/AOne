@@ -36,33 +36,27 @@ pub fn build_block_hybrid(
             character_id, q, query_vector, model_tag, index_version,
             top_k, now, crate::retrieve::DEFAULT_TERM_DF_CAP, 4_096,
         )?;
-        let mut selected = Vec::with_capacity(recalled.len());
+        let mut ids = Vec::with_capacity(recalled.len());
         for item in recalled {
-            if let Some(earlier) = item.earlier_value.as_ref() {
-                earlier_values.insert(item.id.clone(), earlier.clone());
+            if let Some(earlier) = item.earlier_value {
+                earlier_values.insert(item.id.clone(), earlier);
             }
-            selected.push(crate::store::FactRecord {
-                id: crate::FactId::parse(character_id, item.id)?,
-                character_id: character_id.as_str().to_owned(),
-                subject: item.subject,
-                predicate: item.predicate,
-                value: item.value,
-                text: item.text,
-                category: item.category,
-                status: item.status,
-                tier: "active".to_owned(),
-                source_kind: "prompt_retrieval".to_owned(),
-                valid_from: 0,
-                valid_to: None,
-                supersedes: Vec::new(),
-                origin_key: None,
-                created_at: item.created_at,
-                updated_at: item.updated_at,
-            });
+            ids.push(item.id);
         }
-        selected
+        store.facts_by_ids(character_id, &ids)?
     } else {
-        store.list_facts(character_id, false, top_k + MOMENTS_SHOWN + 32)?
+        // Query-less Live setup still receives durable identity facts even when they are older
+        // than the recent display window, without loading the full fact corpus.
+        let pinned = store.retrieve_hybrid(
+            character_id, "", None, None, 1, 3, now,
+            crate::retrieve::DEFAULT_TERM_DF_CAP, 4_096,
+        )?;
+        let mut ids = pinned.into_iter().map(|item| item.id).collect::<Vec<_>>();
+        let recent = store.list_facts(character_id, false, top_k + MOMENTS_SHOWN + 32)?;
+        ids.extend(recent.iter().map(|fact| fact.id.to_string()));
+        ids.sort();
+        ids.dedup();
+        store.facts_by_ids(character_id, &ids)?
     };
     let mut parts = Vec::new();
 
