@@ -131,6 +131,8 @@ def _firebase_values(config_path: pathlib.Path) -> dict[str, str]:
 
     if not all((project_id, app_id, api_key, sender_id)):
         raise RuntimeError("Firebase config is missing project ID, Android app ID, API key, or sender ID")
+    if not web_client:
+        raise RuntimeError("Firebase config is missing the OAuth web client (client_type=3) required for Google sign-in")
     values.update({
         "FIREBASE_PROJECT_ID": str(project_id),
         "FIREBASE_APP_ID": str(app_id),
