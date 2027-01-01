@@ -2,11 +2,10 @@
 
 این فایل فقط باگ‌هایی را نگه می‌دارد که هنوز پیاده‌سازی، بررسی فنی یا آزمون لازم دارند. موارد تکمیل‌شده حذف می‌شوند؛ مواردی که فقط پذیرش مالک باقی دارند با وضعیت `[a]` مشخص می‌شوند.
 
-**آخرین بازبینی:** 2027-01-01  
-**HEAD مبنای بازبینی مستندات:** 22c4320293f7d59d8cd5a4959984c02615341b15؛ آخرین ثبت همین ledger در `d89c40596a7681d77e3691664d8ae68e86a40abf` انجام شده است.  
-**آخرین commit تغییر سورس برنامه:** 1848aa3fae8392bf5cac9660fa1ee2acd018c8a3؛ پس از آن فقط مستندات و workflow موقت تغییر کرده‌اند.  
-**CI و شواهد اخیر:** Android APK #186 روی commit سورس بالا موفق شد؛ مراحل UI typecheck/tests، آماده‌سازی Android، Release APK و بررسی package ID و امضای Release همگی موفق‌اند. Gemini Provider Reliability روی commit `83ac77f` در Windows و Ubuntu موفق است. Windows Desktop Installer روی همان commit به‌علت UI typecheck شکست خورد؛ تعریف TypeScript جاافتاده در `1848aa3` اصلاح شد، اما اجرای مجدد Windows پس از آن هنوز مشاهده نشده است. CI برای commit مستندات فعلی اجرا نشده؛ موفقیت CI به معنی پذیرش سخت‌افزار واقعی نیست.
-
+**آخرین بازبینی:** 2027-01-02  
+**HEAD مبنای بازبینی:** 795b556f24c2e71ddf5f9c6ecd34aea2a141d0f5؛ آخرین commit ثبت ledger پیش از این بازبینی: 795b556f24c2e71ddf5f9c6ecd34aea2a141d0f5.  
+**آخرین commit تغییر سورس برنامه:** bbebb1fedc997fb81a2f028bc3691872a7bfefef (ثبت تله‌متری هم‌بستهٔ startup در Gemini Live).  
+**CI و شواهد اخیر:** روی commit سورس `1848aa3fae8392bf5cac9660fa1ee2acd018c8a3`، UI checks، Dependency Direction Gate، Android APK و Windows Desktop Installer همگی موفق‌اند (runهای `53081951090`، `53081951085`، `53081951190` و `53081951150`). روی commit جدیدتر `bbebb1f`، Voice Live Transport Verification و Secret Lifecycle Verification موفق‌اند (`53195857074` و `53195857039`) و Android APK نیز موفق است (`53195857105`)؛ Windows Desktop Installer (`53195857134`) هنگام بازبینی هنوز در حال اجراست. نتیجهٔ CI برای تغییرات مستنداتی HEAD فعلی جداگانه اجرا نشده؛ CI موفق به‌تنهایی پذیرش سخت‌افزار واقعی را ثابت نمی‌کند.
 **راهنمای وضعیت:** `[~]` کار فنی/تستی باقی است · `[a]` فقط پذیرش مالک باقی است.  
 **اولویت:** P0 بحرانی · P1 زیاد · P2 متوسط. شماره‌های این فایل از ۱ شروع شده‌اند؛ شناسه‌های قبلی در هر مورد برای حفظ ارجاع اسناد دیگر آمده‌اند.
 
@@ -28,7 +27,7 @@
 | 14 | P1 | [~] | صف بدون drop، retry، idempotency و drain تاریخچهٔ Live | مستقل |
 | 16 | P1 | [~] | اتصال end-to-end کتابخانهٔ Skills به نصب و prompt | یکپارچه‌سازی Runtime |
 | 22 | P1 | [a] | Android SAF picker، MIME واقعی و basename امن برای پیوست‌ها | پذیرش عملی مالک |
-| 23 | P1 | [~] | نمایش یکپارچهٔ فهرست گفتگوها در Sidebar و تغییر نام Chats به List | مستقل |
+| 23 | P1 | [a] | نمایش یکپارچهٔ فهرست گفتگوها در Sidebar و تغییر نام Chats به List | پذیرش بصری مالک در Windows و Android |
 
 ترتیب ۲ تا ۶ عمدی است: ابتدا نشست Live، سپس هویت مستقل هر اجرای Vision، lifecycle و retry اندروید، و در پایان صحت انتهابه‌انتهای فریم. باگ‌های ۱۲ تا ۱۸ مستقل از زنجیرهٔ Vision هستند و می‌توانند موازی بررسی شوند. منشأ دقیق قطع‌های گزارش‌شده هنوز با trace واقعی دستگاه اثبات نشده؛ موارد زیر رفتارهای کد و شکاف‌های آزمونِ مشاهده‌شده‌اند، نه ادعای علت قطعی شبکه.
 ---
@@ -63,7 +62,7 @@
 
 **اولویت:** P0 — بحرانی  
 **پلتفرم:** Windows و Android  
-**وضعیت:** [~] — برداشته‌شده توسط Grok (۱ ژانویهٔ ۲۰۲۷)  
+**وضعیت:** [~] — پیاده‌سازی تله‌متری انجام شده؛ تست fake transport و trace واقعی Windows/Android باقی است (Grok، ۱ ژانویهٔ ۲۰۲۷)
 **ارجاع قبلی:** مرتبط با بخش Live از BUG-110 و BUG-125
 
 **رفتار گزارش‌شده:** Live مرتب قطع و دوباره متصل می‌شود؛ شروع، ادامه یا پایان نشست قابل اتکا نیست.
@@ -433,76 +432,11 @@
 
 ---
 
-## 21. BUG-021 — فاصلهٔ زیاد Composer از کیبورد و رشد ناکافی فیلد چندخطی Chat
-
-**اولویت:** P1 — زیاد  
-**پلتفرم:** Android؛ صفحهٔ Chat و کیبورد نرم‌افزاری  
-**وضعیت:** [~]  
-**برداشته‌شده توسط:** کلاود (۱ ژانویهٔ ۲۰۲۷)  
-**گزارش مالک (۱ ژانویهٔ ۲۰۲۷):**
-- پس از حذف نوار تب‌ها، جایگاه فیلد چت به پایین منتقل نشده و هنگام باز بودن کیبورد فاصلهٔ زیادی بین Composer و کیبورد باقی می‌ماند.
-- با رفتن متن به خط دوم و سوم، ارتفاع فیلد چت به‌اندازهٔ کافی افزایش پیدا نمی‌کند.
-
-**کار لازم:**
-- محاسبهٔ bottom inset، ارتفاع IME و فضای اشغال‌شدهٔ layout پس از حذف تب‌ها بررسی شود؛ Composer باید در فاصلهٔ طبیعی و ثابت بالای کیبورد قرار بگیرد و فضای خالی ناشی از layout قدیمی حذف شود.
-- رفتار باز/بسته شدن کیبورد، تغییر viewport، navigation و نمایش/پنهان‌شدن عناصر پایین صفحه بدون offset یا padding تکراری اصلاح شود.
-- textarea با محتوای واقعی رشد کند و تا **حداقل ۹ خط قابل مشاهده** ارتفاع بگیرد؛ پس از رسیدن به سقف، اسکرول داخلی فیلد فعال شود و کل صفحه پرش نکند.
-- هنگام تایپ، paste، درج newline، حذف متن و تغییر اندازهٔ صفحه، scroll position و محل caret حفظ شوند.
-
-**پذیرش:**
-- در Android با کیبورد باز، فاصلهٔ Composer تا لبهٔ کیبورد طبیعی باشد و فضای خالی قدیمی باقی نماند.
-- با واردکردن متن ۲، ۳ و ۹ خطی، ارتفاع فیلد متناسب رشد کند؛ ۹ خط کامل قابل مشاهده باشد.
-- برای متن بیش از ۹ خط، اسکرول داخلی بدون بریدن caret یا پرش layout کار کند.
-- حالت کیبورد بسته، landscape، نمایش navigation bar و باز/بسته‌کردن متوالی IME regression نداشته ## 22. BUG-022 — ردشدن PNG هنگام پیوست Android و افشای path محلی در خطا
-
-**اولویت:** P1 — زیاد  
-**پلتفرم:** Android و Desktop؛ انتخاب و ارسال فایل در Chat  
-**وضعیت:** [a] — آزمون عملی مالک روی Android و Desktop باقی است
-
-**گزارش مالک:** انتخاب PNG از `/storage/emulated/0/Pictures/` به `Unsupported file type: %2Fstorage%2F...` منتهی می‌شد.
-
-**علت ریشه‌ای تأییدشده در سورس:**
-- `ui/src/platform/native-platform.js::isSupportedAttachment` پسوندهایی مثل `.png` را با allowlistای مقایسه می‌کرد که برای تصاویر MIMEهایی مثل `image/png` دارد؛ در نتیجه فرمت‌های تصویری مجاز رد می‌شدند.
-- `fileNameFromPath` مسیر percent-encoded را decode نمی‌کرد و کل path به‌عنوان نام فایل/پیام خطا ظاهر می‌شد.
-- Tauri path dialog دسکتاپ برای Android مناسب نبود؛ Android به URIهای scoped از نوع `content://` احتیاج دارد و نباید این URI را به مسیر filesystem فرضی تبدیل کند.
-
-**اصلاحات انجام‌شده:**
-- helper مستقل `ui/src/chat/attachment-file.js` نام مسیر، URIهای `file://`/`content://`، basename، پسوند و MIME را normalize می‌کند؛ فقط آخرین segment و دقیقاً یک بار decode می‌شود.
-- تطبیق accept، هم extension و هم MIME معادل را می‌پذیرد؛ allowlist همچنان محدود است و فایل ناشناخته به‌صورت عمومی مجاز نشده است.
-- روی Desktop مسیر Tauri و `fs.stat/readFile` حفظ شده، اما نام نمایشی sanitize می‌شود و native File با MIME متناسب ساخته می‌شود.
-- روی Android، کلیک ورودی فایل به Native Bridge می‌رسد؛ `KiraNative.kt` از `ACTION_OPEN_DOCUMENT` و `ContentResolver` برای خواندن URI واقعی استفاده می‌کند. نام با `OpenableColumns.DISPLAY_NAME` و MIME با `ContentResolver.getType` گرفته می‌شود؛ fallback MIME فقط برای پسوندهای تصویری شناخته‌شده است.
-- Android انتخاب چندفایلی را با سقف ۵ فایل، سقف مجموع ۳ MiB، سقف تصویر ۳ MiB و سقف فایل دیگر ۲ MiB محدود می‌کند. URI خام به UI داده نمی‌شود؛ metadata شامل شناسه، نام، MIME و اندازه با Base64 UTF-8 امن به WebView فرستاده می‌شود. bytes در Native نگه‌داری می‌شوند و UI آن‌ها را با chunkهای ۴۸ KiB از `readPickedFile` می‌خواند؛ `releasePickedFile` و `Activity.onDestroy` حافظهٔ موقت را آزاد می‌کنند.
-- UI payload را به Fileهای واقعی تبدیل می‌کند و از همان `addFiles`، preview، محدودیت‌ها و IPC مشترک Chat عبور می‌دهد؛ fallback رویداد `aone-native-files-ready` نیز برای WebViewهایی که DragEvent/DataTransfer ندارند مصرف‌کننده دارد.
-- پیام‌های خطای native، FileReader و محدودیت اندازه فقط basename را نشان می‌دهند، نه path داخلی.
-
-**Regression tests اضافه‌شده:**
-- مسیر percent-encoded، file URI، content URI، فاصله، backslash و نام فارسی.
-- decode ناقص/percent literal بدون crash یا double-decode.
-- mapping پسوندهای PNG/JPEG/GIF/WebP به MIME واقعی.
-- تطبیق allowlist MIME/extension و رد BMP/extension ناشناخته.
-- عدم نمایش path مطلق در native error و انتخاب مسیر picker Android در برابر Desktop.
-
-**شواهد آزمون فعلی:**
-- UI checks روی HEAD `fdcbd6e69e85bdcfdf0f12f6073eb9733d92f6db` موفق شد؛ bridge contract، typecheck، UI tests از جمله chunk read/release و production build pass شدند.
-- Android APK روی HEAD `fdcbd6e69e85bdcfdf0f12f6073eb9733d92f6db` وارد مرحلهٔ Build Release APK شده؛ نتیجهٔ Kotlin/Gradle، package ID و گواهی Release هنوز دریافت نشده است.
-- آزمون واقعی روی دستگاه Android نیز باقی است.
-
-**پذیرش باقی‌مانده:**
-- Android APK از HEAD نهایی بدون خطای Kotlin/Gradle ساخته شود.
-- روی دستگاه واقعی، انتخاب PNG از Pictures، JPEG، WebP و فایل متنی مجاز از SAF اجرا شود؛ bytes به Host برسد و preview/ارسال Chat انجام شود.
-- لغو picker، انتخاب بیش از ۵ فایل، فایل بزرگ، URI با نام غیرلاتین و provider فاقد display name به‌درستی مدیریت شوند.
-- فایل غیرمجاز همچنان رد شود و هیچ URI/path محلی در UI یا log افشا نشود.
-
-
-ا نشود.
-
-
-
 ## 23. BUG-023 — نمایش یکپارچهٔ فهرست گفتگوها و رفع ابهام نام Chat / Chats
 
 **اولویت:** P1 — زیاد  
 **پلتفرم:** Windows و Android؛ Sidebar و منوهای Chat، Settings و Chat Library  
-**وضعیت:** [~] — برداشته‌شده توسط ChatGPT (۱ ژانویهٔ ۲۰۲۷)
+**وضعیت:** [a] — پیاده‌سازی و CI خودکار موفق؛ پذیرش بصری مالک در Windows و Android باقی است
 
 **گزارش مالک (۱ ژانویهٔ ۲۰۲۷):**
 - فهرست گفتگوها در سایدبار فقط هنگام ورود به منوی Chat نمایش داده می‌شود؛ با رفتن به Settings یا Chat Library، سایدبار دیگر فهرست گفتگوها را نشان نمی‌دهد.
