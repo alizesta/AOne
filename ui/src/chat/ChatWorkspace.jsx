@@ -674,7 +674,9 @@ export default function ChatWorkspace({ locale = "fa" }) {
           type === "request_failed" ? "failed" : type === "request_cancelled" ? "cancelled" : "completed"
         ));
         flushStreamBuffer();
-        void refreshAndClearStreamingText(completedGeneration);
+        // A reply that is cut off or not saved exists only on screen, so it stays there.
+        const onlyOnScreen = type === "request_failed" && ["reply_not_saved", "response_truncated"].includes(event.payload?.code);
+        void (onlyOnScreen ? refreshActiveConversation(completedGeneration) : refreshAndClearStreamingText(completedGeneration));
         if (type === "request_failed") {
           const code = String(event.payload?.code || "").trim();
           const fallback = fa
@@ -686,7 +688,10 @@ export default function ChatWorkspace({ locale = "fa" }) {
             credential_unreadable: fa ? "کلید ذخیره‌شده با این کاربر ویندوز قابل خواندن نیست. آن را در تنظیمات → ارائه‌دهنده‌ها دوباره وارد کنید." : "The saved key cannot be read by this Windows user. Re-enter it in Settings → Providers.",
             credential_not_configured: fa ? "کلید API تنظیم نشده است. آن را در تنظیمات → ارائه‌دهنده‌ها وارد کنید." : "No API key is set. Add it in Settings → Providers.",
             quota: fa ? "سهمیه یا محدودیت نرخ ارائه‌دهنده تمام شده است. کمی بعد دوباره تلاش کنید." : "Provider quota or rate limit reached. Try again shortly.",
-            response_truncated: fa ? "پاسخ Gemini به سقف توکن خروجی رسید و کامل نشده است. متن دریافت‌شده ناقص است؛ درخواست را کوتاه‌تر یا در چند بخش ارسال کن." : "Gemini reached its output token limit before completing the answer. The received text is incomplete; shorten the request or split it into parts.",
+            response_truncated: fa ? "پاسخ به سقف توکن خروجی رسید و کامل نیست. درخواست را کوتاه‌تر یا در چند بخش بفرست." : "The answer hit the output token limit and is incomplete. Shorten the request or split it into parts.",
+            empty_response: fa ? "مدل پاسخ خالی برگرداند. دوباره تلاش کن." : "The model returned an empty reply. Try again.",
+            blocked: fa ? "ارائه‌دهنده پاسخ را به دلیل سیاست ایمنی متوقف کرد." : "The provider stopped the reply for a safety or policy reason.",
+            reply_not_saved: fa ? "پاسخ ساخته شد ولی ذخیره نشد. پیش از پیام بعدی آن را کپی کن." : "The reply was generated but not saved. Copy it before sending another message.",
             response_incomplete: fa ? "Gemini برای ادامه پاسخ به توکن ادامه نیاز داشت، اما ادامه خودکار هنوز پشتیبانی نمی‌شود. متن فعلی کامل نیست." : "Gemini requested a continuation token, but automatic continuation is not supported yet. The current text is incomplete.",
             stream_incomplete: fa ? "جریان پاسخ Gemini پیش از اعلام پایان طبیعی قطع شد. متن دریافت‌شده کامل نیست؛ دوباره تلاش کن." : "The Gemini stream ended before reporting a natural completion. The received text is incomplete; retry the request.",
             model_not_found: fa ? "مدل انتخاب‌شده پیدا نشد. مدل مسیر را در تنظیمات بررسی کنید." : "The selected model was not found. Check the route's model in Settings.",

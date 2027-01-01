@@ -24,13 +24,10 @@
 | 8 | P1 | [~] | عنوان موضوعیِ تدریجی با حفظ rename دستی | مستقل |
 | 9 | P1 | [~] | کندی، بسته‌شدن درخواست و تشخیص علت | مستقل |
 | 10 | P1 | [~] | retrieval کاندیدمحور و embedding محدود در Memory؛ wiring production/Live باقی است | مستقل |
-| 12 | P1 | [~] | جلوگیری از موفقیت کاذب پاسخ خالی/ناقص Provider | مستقل |
-| 13 | P1 | [~] | گزارش صحیح شکست ذخیرهٔ پاسخ دستیار | مستقل |
+| 13 | P1 | [a] | گزارش صحیح شکست ذخیرهٔ پاسخ دستیار | مستقل |
 | 14 | P1 | [~] | صف بدون drop، retry، idempotency و drain تاریخچهٔ Live | مستقل |
-| 15 | P2 | [~] | تفکیک خطای دیتابیس از تاریخچهٔ خالی Live | مستقل |
 | 16 | P1 | [~] | اتصال end-to-end کتابخانهٔ Skills به نصب و prompt | یکپارچه‌سازی Runtime |
 | 17 | P2 | [ ] | backend آماده؛ گسترش custom provider به Chat نیازمند تصمیم مالک است | مستقل |
-| 18 | P2 | [~] | جلوگیری از نمایش ورود Firebase در build بدون تنظیمات | مستقل |
 | 22 | P1 | [~] | Android SAF picker، MIME واقعی و basename امن برای پیوست‌ها | مستقل |
 
 ترتیب ۲ تا ۶ عمدی است: ابتدا نشست Live، سپس هویت مستقل هر اجرای Vision، lifecycle و retry اندروید، و در پایان صحت انتهابه‌انتهای فریم. باگ‌های ۱۲ تا ۱۸ مستقل از زنجیرهٔ Vision هستند و می‌توانند موازی بررسی شوند. منشأ دقیق قطع‌های گزارش‌شده هنوز با trace واقعی دستگاه اثبات نشده؛ موارد زیر رفتارهای کد و شکاف‌های آزمونِ مشاهده‌شده‌اند، نه ادعای علت قطعی شبکه.
@@ -301,30 +298,11 @@
 - deadline و cancellation کل مسیر و benchmark ۱k/۱۰k/۱۰۰k ثبت شوند.
 - تست‌های semantic relevance، identity pinning، expiry، version mismatch، provider unavailable، cancellation و isolation روی مسیر production اجرا شوند.
 
-## 12. BUG-012 — Provider می‌تواند پاسخ خالی یا ناقص را موفق اعلام کند
-
-**اولویت:** P1 — زیاد  
-**پلتفرم:** Windows و Android؛ Gemini، OpenAI-compatible و Anthropic  
-**وضعیت:** [~]
-**برداشته‌شده توسط:** کلاود ۳ (۱ ژانویه ۲۰۲۷)  
-
-**شواهد:**
-- rust/aone_providers/src/gemini.rs: read_stream_reader، با وجود اعتبارسنجی STOP، متن خالی و بدون function call را به TurnOutput موفق تبدیل می‌کند.
-- rust/aone_providers/src/openai.rs: وجود هر string در finish_reason مقدار finished را true می‌کند؛ length و content_filter از stop موفق جدا نشده‌اند. [DONE] نیز به‌تنهایی finished می‌کند.
-- rust/aone_providers/src/anthropic.rs: message_stop پایان را ثبت می‌کند ولی message_delta.stop_reason را بررسی نمی‌کند؛ max_tokens از تکمیل عادی تفکیک نمی‌شود.
-- rust/aone_chat/src/gateway.rs و tools.rs خروجی خالی و بدون tool call را می‌توانند Completed کنند؛ rust/aone_host/src/chat/worker.rs آن را ذخیره و request_completed منتشر می‌کند.
-
-**اثر:** پاسخ خالی یا ناقص به‌عنوان جواب موفق ثبت می‌شود و fallback اجرا نمی‌شود.
-
-**کار لازم:** terminal reason هر Provider مطابق پروتکل اعتبارسنجی شود؛ خالی‌بودن هم‌زمان text و calls success نباشد؛ truncation، content filter، cancellation و stream interruption خطای typed داشته باشند. پس از tool side-effect فقط replay امن مجاز باشد.
-
-**پذیرش:** تست fake stream برای Gemini STOP خالی، OpenAI length/content_filter/DONE بدون finish reason و Anthropic max_tokens/message_stop خالی؛ هیچ پاسخ خالی با status=completed ذخیره نشود.
-
 ## 13. BUG-013 — شکست ذخیرهٔ پاسخ دستیار پنهان می‌شود و درخواست موفق اعلام می‌شود
 
 **اولویت:** P1 — زیاد  
 **پلتفرم:** Windows و Android؛ Chat  
-**وضعیت:** [~]
+**وضعیت:** [a] — فقط تصمیم مالک دربارهٔ محدودیت پایین باقی است  
 **برداشته‌شده توسط:** کلاود ۳ (۱ ژانویه ۲۰۲۷)  
 
 **شواهد قطعی:** در rust/aone_host/src/chat/worker.rs شاخهٔ Run::Completed شکست store.append_turn برای پیام assistant را فقط به reply_saved=false تبدیل می‌کند. با این حال همان مسیر finish(Status::Completed, request_completed, Outcome::Completed, ...) را اجرا می‌کند و خطای persistence را منتشر نمی‌کند.
@@ -334,6 +312,8 @@
 **کار لازم:** model_completed و assistant_persisted جدا ثبت شوند؛ failure با request_id به UI/telemetry برسد؛ retry ذخیره idempotent و بدون پیام تکراری باشد؛ متن پاسخ برای بازیابی امن نگه داشته شود.
 
 **پذیرش:** با تزریق شکست append_turn، ذخیره‌شدن موفق گزارش نشود؛ reconnect وضعیت قابل بازیابی داشته باشد؛ retry یک پیام assistant بیشتر نسازد.
+
+**انجام شد (کلاود ۳):** ذخیره تا سه بار تکرار می‌شود و اگر نشود درخواست با `reply_not_saved` ناموفق است. محدودیت: پاسخِ ذخیره‌نشده فقط روی صفحه می‌ماند و با بستن برنامه از دست می‌رود.
 
 ## 14. BUG-014 — جلوگیری از گم‌شدن turnهای تاریخچهٔ Live
 
@@ -356,22 +336,6 @@
 این queue درون‌حافظه‌ای است. اگر خود فرایند پس از enqueue و پیش از commit SQLite crash کند یا برق قطع شود، رکورد صف به‌تنهایی durable نیست و پس از restart قابل replay نیست. برای تضمین crash-durable، هنوز outbox/spool پایدار روی دیسک با replay و acknowledgement لازم است. در صورت شکست دائمی پس از پنج retry، وضعیت failed با trace ID ثبت می‌شود و turn بی‌صدا حذف نمی‌شود.
 
 **پذیرش باقی‌مانده:** اجرای تست‌های Rust/CI روی Windows و Android؛ آزمون کندی writer، disk full/permission/corruption، crash قبل از commit، replay و بررسی Memory observation پس از retry. تا اضافه‌شدن outbox پایدار و آزمون crash، این مورد باز می‌ماند.
-
-## 15. BUG-015 — خطای دیتابیس تاریخچهٔ Live به فهرست خالی تبدیل می‌شود
-
-**اولویت:** P2 — متوسط  
-**پلتفرم:** Windows و Android؛ chat.get_messages برای Voice (Live)  
-**وضعیت:** [~]  
-**برداشته‌شده توسط:** کلاود ۳ (۱ ژانویه ۲۰۲۷)  
-**ارجاع قبلی:** مرتبط با HEALTH-0101
-
-**زمینه:** اصلاح اخیر برای polling پیش از اولین turn، نبود گفتگوی Live را به آرایهٔ خالی تبدیل می‌کند که رفتار درستی است.
-
-**شکاف باقی‌مانده:** در rust/aone_host/src/history.rs هر Err از store.messages یا messages_before برای LIVE_VOICE_CONVERSATION به Vec::new() تبدیل می‌شود؛ نه فقط NotFound، بلکه SQLite I/O، corruption، permission و schema failure نیز پنهان می‌شوند.
-
-**کار لازم:** خطای storage typed شود؛ فقط نبود conversation به لیست خالی تبدیل شود و خطای واقعی با کد و telemetry امن به UI برسد.
-
-**پذیرش:** نبود conversation در شروع Live همچنان بی‌خطا باشد؛ SQLite unavailable/corrupt دیگر success-empty نشود؛ هر دو مسیر before_id و after_id تست شوند.
 
 ## 16. BUG-016 — کتابخانهٔ Skills به نصب و prompt واقعی Chat/Live متصل نیست
 
@@ -422,25 +386,6 @@
 **پذیرش برای بستن کامل:**
 - مالک مشخص کند آیا custom providerهای از قبل پیکربندی‌شده مجازند متن Chat را دریافت کنند یا خیر.
 - در صورت اجازه، planner، capability contract و UI picker با opt-in روشن و تست رضایت/شبکه گسترش یابد؛ در صورت عدم اجازه، محدودهٔ نهایی به routeهای Google محدود و همین سیاست مستند بماند.
-
-## 18. BUG-018 — ورود Firebase در build بدون تنظیمات همچنان قابل کلیک است
-
-**اولویت:** P2 — متوسط  
-**پلتفرم:** Android  
-**وضعیت:** [~]
-**برداشته‌شده توسط:** کلاود ۳ (۱ ژانویه ۲۰۲۷)  
-
-**شواهد سورس:**
-- android/firebase.py::_firebase_values در نبود google-services.json مقادیر خالی برمی‌گرداند؛ android/firebase_test.py عمداً build بدون Firebase را مجاز می‌داند.
-- ui/src/pages/SettingsPage.jsx در همهٔ buildهای Android، AndroidFirebaseAccount را mount می‌کند و وضعیت پیکربندی را نمی‌سنجد.
-- android/KiraNative.kt::initializeFirebaseAuth با مقادیر خالی بی‌صدا return می‌کند؛ ولی ویجت دکمهٔ Continue with Google را نمایش می‌دهد. کلیک، beginFirebaseGoogleSignIn را اجرا می‌کند و خطای «Firebase Google sign-in is not configured» می‌گیرد.
-- firebase.py نبود OAuth web client با client_type=3 را build-time error نمی‌کند؛ Kotlin بعداً به‌خاطر FIREBASE_WEB_CLIENT_ID خالی ورود را رد می‌کند.
-
-**اثر:** در build بدون Firebase، Settings قابلیتی را قابل استفاده جلوه می‌دهد که از ابتدا پیکربندی نشده؛ خطا فقط پس از کلیک معلوم می‌شود.
-
-**کار لازم:** optional بودن Firebase در build/UI صریح شود؛ کنترل ورود در حالت unconfigured قابل کلیک نباشد؛ اگر Firebase فعال اعلام شده، Android client، project/app IDs و OAuth web client پیش از build اعتبارسنجی شوند. هیچ credential یا API key در log/artifact چاپ نشود.
-
-**پذیرش:** build بدون config یا با OAuth ناقص وضعیت «Firebase پیکربندی نشده» بدهد؛ build معتبر ورود و current-user restoration را روی Android تست کند؛ تست Python و UI/native برای unconfigured اضافه شود.
 
 ## 19. BUG-019 — دکمهٔ بلندگوی پیام از مسیر TTS مستقل استفاده نمی‌کند
 
