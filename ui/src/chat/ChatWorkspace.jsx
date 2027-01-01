@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AOneMark } from "../components/AOneMark.jsx";
 import { createPortal } from "react-dom";
 import { Icon } from "../components/Icon.jsx";
@@ -27,6 +27,7 @@ import { createMessageLoadGuard } from "./message-load-guard.js";
 import { geminiLiveStartupFailure, isGeminiLiveReady } from "./live-status.js";
 import { screenshotMessageFromEvent } from "./screenshot-delivery.js";
 import { IS_ANDROID } from "../platform/is-android.js";
+import { getComposerSizing } from "../platform/android-composer.js";
 import { listOf, conversationIdOf, sessionActivationSucceeded, IMAGE_ATTACHMENT_EXTENSIONS, SUPPORTED_ATTACHMENT_EXTENSIONS, MAX_ATTACHMENT_COUNT, MAX_ATTACHMENT_TOTAL_BYTES, MAX_IMAGE_ATTACHMENT_BYTES, MAX_FILE_ATTACHMENT_BYTES, MAX_ATTACHMENT_WIRE_BYTES, ATTACHMENT_ACCEPT, CHAT_MESSAGE_PAGE_SIZE, readFileAsBase64, readFileAsText, normalizeMessage, formatTime, VirtualMessageList } from "./message-list.jsx";
 
 export default function ChatWorkspace({ locale = "fa" }) {
@@ -123,6 +124,23 @@ export default function ChatWorkspace({ locale = "fa" }) {
   const recordingRef = useRef(false);
   const dictationTimerRef = useRef(0);
   const composerRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!IS_ANDROID) return;
+    const textarea = composerRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    const style = window.getComputedStyle(textarea);
+    const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.45 || 20;
+    const verticalPadding = Number.parseFloat(style.paddingTop || "0") + Number.parseFloat(style.paddingBottom || "0");
+    const sizing = getComposerSizing({
+      scrollHeight: textarea.scrollHeight,
+      lineHeight,
+      verticalPadding,
+      maxLines: 9
+    });
+    textarea.style.height = `${sizing.height}px`;
+    textarea.style.overflowY = sizing.scrollable ? "auto" : "hidden";
+  }, [draft]);
   const [liveActive, setLiveActive] = useState(false);
   const [liveBusy, setLiveBusy] = useState(false);
   const lastSpokenRef = useRef("");
