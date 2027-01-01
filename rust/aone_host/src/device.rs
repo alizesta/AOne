@@ -13,7 +13,8 @@ use aone_app::voice::{GeminiLiveConfig, VoiceHandle, VoicePhase, VoiceSpeakReque
 use crate::capture::CaptureHandle;
 use base64::Engine;
 use aone_app::device_inventory::DeviceInventoryHandle;
-use aone_app::character_profiles::{CharacterProfile, CharacterProfileHandle, CharacterProfileRepository, ProfileDataCleaner};
+use aone_app::character_profile_bootstrap::default_aone;
+use aone_app::character_profiles::{CharacterProfileHandle, CharacterProfileRepository, ProfileDataCleaner};
 use serde_json::{json, Value};
 use aone_app::credentials::SecretLease;
 use aone_voice_runtime::routing::VoiceRoute;
@@ -566,13 +567,7 @@ where
 
     let profile = profiles.with(|store| Ok::<_, aone_app::character_profiles::ProfileError>(
         store.active_profile()
-    )).ok().flatten().unwrap_or_else(|| CharacterProfile {
-        id: "kira".to_owned(),
-        name: "AOne".to_owned(),
-        description: "AOne, the user's personal AI companion.".to_owned(),
-        system_prompt: String::new(),
-        ..CharacterProfile::default()
-    });
+    )).ok().flatten().unwrap_or_else(default_aone);
     let mut instruction = format!(
         "You are {} (character id: {}). {}\n\n{}\n\n         This is AOne's direct real-time voice conversation. Preserve the active character identity,          relationship, temperament and speaking style. Do not present yourself as a generic assistant.          Respond in natural conversational Persian when the user speaks Persian; otherwise match the          language the user is speaking. Never claim to see a screen or hear content that was not sent.",
         profile.name, profile.id, profile.description, profile.system_prompt
