@@ -29,9 +29,9 @@
 | 14 | P1 | [~] | صف بدون drop، retry، idempotency و drain تاریخچهٔ Live | مستقل |
 | 15 | P2 | [~] | تفکیک خطای دیتابیس از تاریخچهٔ خالی Live | مستقل |
 | 16 | P1 | [~] | اتصال end-to-end کتابخانهٔ Skills به نصب و prompt | یکپارچه‌سازی Runtime |
-| 17 | P2 | [~] | effort نوع‌دار و per-route؛ UI/CI پذیرش باقی است | مستقل |
+| 17 | P2 | [ ] | backend آماده؛ گسترش custom provider به Chat نیازمند تصمیم مالک است | مستقل |
 | 18 | P2 | [~] | جلوگیری از نمایش ورود Firebase در build بدون تنظیمات | مستقل |
-| 22 | P1 | [~] | ردشدن فایل PNG هنگام پیوست در Android به‌عنوان نوع پشتیبانی‌نشده | مستقل |
+| 22 | P1 | [~] | تفکیک Android WebView picker از Tauri path picker و اصلاح MIME/نام فایل | مستقل |
 
 ترتیب ۲ تا ۶ عمدی است: ابتدا نشست Live، سپس هویت مستقل هر اجرای Vision، lifecycle و retry اندروید، و در پایان صحت انتهابه‌انتهای فریم. باگ‌های ۱۲ تا ۱۸ مستقل از زنجیرهٔ Vision هستند و می‌توانند موازی بررسی شوند. منشأ دقیق قطع‌های گزارش‌شده هنوز با trace واقعی دستگاه اثبات نشده؛ موارد زیر رفتارهای کد و شکاف‌های آزمونِ مشاهده‌شده‌اند، نه ادعای علت قطعی شبکه.
 ---
@@ -397,40 +397,31 @@
 
 **اولویت:** P2 — متوسط  
 **پلتفرم:** Windows و Android؛ انتخاب مدل و routeهای Provider  
-**وضعیت:** [~]  
+**وضعیت:** [ ] — پیاده‌سازی backend تکمیل؛ گسترش به custom providerهای Chat مسدود به تصمیم مالک  
 **ارجاع قبلی:** درخواست مالک برای اعمال Effort روی مدل‌های پشتیبانی‌شده، نه فقط Helium
 
-**شواهد ریشه‌ای:**
-- picker فقط Gemini free/GenerateContent را نشان می‌داد و قابلیت مدل را در سطح Provider عمومی نمی‌کرد.
-- Host انتخاب را به یک `PICKED_THINKING` سراسری در adapter Gemini می‌فرستاد؛ درخواست‌های هم‌زمان می‌توانستند مقدار همدیگر را overwrite کنند.
-- `Route` و `ModelRequest` قرارداد typed نداشتند و مقدار انتخاب‌شده per-request به Gateway منتقل نمی‌شد.
-
 **اصلاحات انجام‌شده:**
-- `aone_chat::route::ThinkingEffort` با سطوح Minimal/Low/Medium/High/XHigh تعریف شد و به‌صورت اختیاری روی Route و ModelRequest حمل می‌شود.
-- Gateway مقدار Effort را فقط از Route همان درخواست کپی می‌کند؛ regression test جداسازی دو درخواست با levelهای متفاوت افزوده شده است.
-- Host سطح انتخابی را به مدل دقیق انتخاب‌شده در route plan متصل می‌کند؛ state سراسری و Mutex قبلی Gemini حذف شده است.
-- Gemini فقط ترکیب‌های whitelist‌شده را می‌پذیرد و بین `thinkingLevel` و `thinkingBudget` مطابق generation فرق می‌گذارد. برای مدل‌هایی که Minimal را نمی‌پذیرند، آن را به پایین‌ترین سطح مجاز همان مدل (مانند LOW) normalize می‌کند؛ rolling aliasهایی که باید default خود Google را حفظ کنند، پارامتر صریح نمی‌گیرند.
-- OpenAI فقط روی host رسمی `api.openai.com` و شناسه‌های مدل whitelist‌شده `reasoning_effort` می‌فرستد؛ OpenAI-compatible proxy و endpoint محلی پارامتر اختصاصی OpenAI دریافت نمی‌کنند.
-- Anthropic فقط برای مدل‌های whitelist‌شده adaptive thinking، `thinking.type=adaptive` و `output_config.effort` می‌فرستد؛ Minimal در این مسیر پشتیبانی نمی‌شود و XHigh برای دو خانوادهٔ 4.6 حذف می‌شود.
-- تست‌های contract برای route isolation و whitelist مدل/level هر سه adapter اضافه شده‌اند.
-- picker برای aliasهای Gemini که adapter عمداً از default provider استفاده می‌کند، دیگر گزینهٔ Effort بی‌اثر نشان نمی‌دهد.
+- `ThinkingEffort` نوع‌دار با سطوح Minimal/Low/Medium/High/XHigh به Route و ModelRequest اضافه شد.
+- Gateway Effort را فقط از Route همان درخواست منتقل می‌کند؛ state سراسری و Mutex قبلی حذف و تست جداسازی درخواست‌ها اضافه شد.
+- Host انتخاب Effort را از catalog به مدل دقیق route متصل می‌کند.
+- Gemini، OpenAI و Anthropic هرکدام whitelist مدل/level مستقل دارند؛ پارامتر native فقط برای endpoint/model پشتیبانی‌شده ارسال می‌شود. OpenAI-compatible proxyها پارامتر اختصاصی OpenAI نمی‌گیرند.
+- Minimal در مدل Gemini که پشتیبانی نمی‌کند به پایین‌ترین level مجاز تبدیل می‌شود؛ rolling aliasهایی که باید default provider را حفظ کنند، پارامتر صریح نمی‌گیرند.
+- UI picker برای مدل‌های Gemini با backend هم‌تراز شد؛ aliasهای default-only کنترل بی‌اثر نشان نمی‌دهند.
 
-**شواهد آزمون فعلی:**
-- UI workflow روی commit `2a00ecd6b14734f170ef1f761a79ed6be95509f4` موفق شد: ۲۲۰ تست JavaScript، typecheck، قراردادهای bridge و production build.
-- Gemini Provider Reliability روی commit `6b63dcff5919e59c0273e96c2252fafbbe1acb55` روی Ubuntu و Windows موفق شد.
-- بعد از آن فقط qualification helper مهاجرت Skills در `rust/aone_app/src/skills_service.rs` با `Self::read_bounded_json` اصلاح شد؛ workflow کامل Windows و Android برای همین HEAD جدید هنوز در حال اجراست. شکست قبلی آن دو build فقط به فراخوانی بدون `Self::` در خط ۱۰۶ مربوط بود.
+**شواهد آزمون:**
+- UI workflow: ۲۲۰ تست JavaScript موفق، typecheck، bridge contract و production build موفق روی commit `2a00ecd6b14734f170ef1f761a79ed6be95509f4`.
+- Gemini Provider Reliability: تست‌های Provider/Gateway روی Ubuntu و Windows موفق روی commit `6b63dcff5919e59c0273e96c2252fafbbe1acb55`.
+- Android Release APK روی commit `45369e5f8f3b8ab56f8fc874f4065b6a1eeec6c7` ساخته و package ID/certificate بررسی شد.
+- Windows integration چند fixture و قرارداد IPC را آشکار کرد که اصلاح شده‌اند؛ اجرای نهایی روی HEAD جدید هنوز در جریان است.
 
-**باقی‌مانده:**
-- UI هنوز picker را به Gemini محدود می‌کند؛ Chat planner فعلی routeهای سفارشی OpenAI/Anthropic را به همان مسیر Chat وارد نمی‌کند. بنابراین adapterهای آن دو Provider آمادهٔ دریافت Effort در صورت انتخاب route هستند، اما انتخاب و نمایش Effort برای آن‌ها هنوز end-to-end از UI در دسترس نیست.
-- endpoint عمومی capability برای نمایش levelهای واقعی هر Provider/Model هنوز وجود ندارد؛ whitelistها فعلاً قرارداد محافظه‌کارانهٔ adapterها هستند و مدل جدید باید با سند رسمی و تست اضافه شود.
-- build کامل Windows و Android روی HEAD فعلی باید موفق شود؛ تست‌های Provider/Gateway جداگانه روی هر دو سیستم‌عامل سبز شده‌اند، اما این به‌تنهایی جای build نهایی و آزمون واقعی دستگاه را نمی‌گیرد.
+**باقی‌مانده و تصمیم لازم:**
+- Chat planner فعلی به‌صورت fail-closed فقط routeهای Google را برای نقش `surface` مجاز می‌کند.
+- بازکردن routeهای OpenAI/Anthropic در Chat، متن گفتگو و پیوست‌های کاربر را به سرویس‌دهندهٔ خارجی دیگری می‌فرستد؛ این یک تغییر سیاست حریم خصوصی/شبکه است و بدون تصمیم صریح مالک نباید allowlist را گسترش داد.
+- تا زمان تصمیم مالک، adapterهای OpenAI/Anthropic در سطح backend قرارداد و تست دارند، اما از مسیر عادی Chat UI قابل انتخاب نیستند. مدل‌های Gemini فعلی در UI به‌درستی Effort می‌گیرند.
 
-**پذیرش:**
-- route isolation و adapter contract روی Windows/Ubuntu سبز بماند.
-- مدل unsupported پارامتر ناسازگار دریافت نکند و درخواست 400 نسازد.
-- Effort یک درخواست هم‌زمان یا fallback دیگر را تغییر ندهد.
-- UI برای مدل‌های قابل انتخاب، سطح واقعی را نشان دهد و برای مدل/Provider فاقد پشتیبانی کنترل بی‌اثر عرضه نکند.
-- Windows Desktop و Android APK روی HEAD نهایی کامپایل و بسته‌بندی شوند.
+**پذیرش برای بستن کامل:**
+- مالک مشخص کند آیا custom providerهای از قبل پیکربندی‌شده مجازند متن Chat را دریافت کنند یا خیر.
+- در صورت اجازه، planner، capability contract و UI picker با opt-in روشن و تست رضایت/شبکه گسترش یابد؛ در صورت عدم اجازه، محدودهٔ نهایی به routeهای Google محدود و همین سیاست مستند بماند.
 
 ## 18. BUG-018 — ورود Firebase در build بدون تنظیمات همچنان قابل کلیک است
 
@@ -553,14 +544,16 @@
 
 **اولویت:** P1 — زیاد  
 **پلتفرم:** Android؛ انتخاب و ارسال فایل در Chat  
-**وضعیت:** [~]  
+**وضعیت:** [~] — برداشته‌شده توسط ChatGPT (۱ ژانویهٔ ۲۰۲۷)  
 **گزارش مالک (۱ ژانویهٔ ۲۰۲۷):** هنگام انتخاب تصویر PNG از مسیر محلی `/storage/emulated/0/Pictures/file_0000000098c091f59e07daf45103196b.png`، آوان خطای زیر را نمایش می‌دهد:
 
 `Unsupported file type: %2Fstorage%2Femulated%2F0%2FPictures%2Ffile_0000000098c091f59e07daf45103196b.png`
 
-**نقص:** فایل با پسوند `.png` انتخاب شده، اما رشتهٔ percent-encoded مسیر به‌جای MIME type یا نوع فایل به اعتبارسنجی نوع رسیده است؛ علت دقیق باید در مسیر Android picker → URI/path resolution → attachment validation → upload ردیابی شود. این گزارش به‌تنهایی مشخص نمی‌کند خطا در Native، bridge یا UI رخ می‌دهد.
+**علت ریشه‌ای تأییدشده در سورس:** `ui/src/platform/native-platform.js::isSupportedAttachment` پسوند فایل را از نام استخراج می‌کند، اما آن را فقط با tokenهای `accept` مثل `image/png` مقایسه می‌کند؛ پس `.png`/`.jpg` با MIME متناظر تطبیق داده نمی‌شوند. همچنین `fileNameFromPath` رشتهٔ path percent-encoded مانند `%2Fstorage%2F...` را بدون decode به‌عنوان نام فایل برمی‌گرداند؛ بنابراین پیام خطا مسیر داخلی را افشا می‌کند. رویداد `unsupported_type` دقیقاً در همین لایه تولید می‌شود، پیش از خواندن bytes.
 
 **کار لازم:**
+- مسیر انتخاب فایل Android را از Tauri path-dialog دسکتاپ جدا کن؛ روی Android از file input/WebView picker استفاده شود تا `content://` توسط WebView/Android resolve و به File object قابل‌خواندن تبدیل شود.
+- در مسیرهای native path دسکتاپ، MIMEهای تصویری allowlist با پسوند متناظر map شوند و path برای نام نمایشی دقیقاً یک‌بار decode شود؛ path اصلی که `fs.stat/readFile` پذیرفته را بی‌جهت تغییر نده.
 - مسیر کامل پیوست از Android document/photo picker تا UI و Host بررسی شود؛ مشخص شود کدام لایه رشتهٔ URI/path را به‌عنوان file type تفسیر می‌کند.
 - `content://` URI و فایل‌های `file://`/مسیر محلی به‌درستی resolve شوند؛ MIME type از ContentResolver یا metadata معتبر دریافت شود و پسوند فایل فقط fallback باشد.
 - percent-encoding مسیر فقط در مرز درست و دقیقاً یک‌بار decode شود؛ مسیر encode‌شده نباید به‌جای `image/png`، `image/jpeg` یا MIME واقعی وارد allowlist شود.
