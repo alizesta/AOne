@@ -816,6 +816,18 @@ export default function ChatWorkspace({ locale = "fa" }) {
     }
   };
 
+  useEffect(() => {
+    const onNativeFilesReady = event => {
+      const files = event?.detail?.files;
+      if (files && typeof files.length === "number" && files.length > 0) {
+        void addFiles(files);
+      }
+    };
+    window.addEventListener("aone-native-files-ready", onNativeFilesReady);
+    return () => window.removeEventListener("aone-native-files-ready", onNativeFilesReady);
+  }, [addFiles]);
+
+
   const removeAttachment = id => setAttachments(current => current.filter(item => item.id !== id));
   const closeAttachmentSheet = useCallback(() => setAttachmentPreview(null), []);
   const closeArchiveDialog = useCallback(() => setArchiveTarget(""), []);
