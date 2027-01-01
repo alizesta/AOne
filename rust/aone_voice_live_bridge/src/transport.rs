@@ -1168,7 +1168,7 @@ async fn run_one_session(
                                 );
                                 if let Some((text, language_code)) = transcripts.take_input() {
                                     control.event("transcript", json!({
-                                        "turn_id": turn_id,
+                                        "turn_id": turn_id.as_str(),
                                         "role": "user",
                                         "text": text,
                                         "language_code": language_code
@@ -1176,7 +1176,7 @@ async fn run_one_session(
                                 }
                                 if let Some((text, language_code)) = transcripts.take_output() {
                                     control.event("transcript", json!({
-                                        "turn_id": turn_id,
+                                        "turn_id": turn_id.as_str(),
                                         "role": "assistant",
                                         "text": text,
                                         "language_code": language_code
