@@ -120,7 +120,6 @@ fn file_attachment_is_inlined_and_truncated() {
 
 fn route(id: &str, provider: &str, model: &str, kind: Kind) -> Route {
     Route {
-            minimal_thinking: false,
         id: id.into(),
         provider: provider.into(),
         model: model.into(),
@@ -128,6 +127,8 @@ fn route(id: &str, provider: &str, model: &str, kind: Kind) -> Route {
         is_google: provider == "google",
         supports_vision: provider == "google",
         vision_enabled: false,
+        minimal_thinking: false,
+        thinking_effort: None,
     }
 }
 
@@ -359,11 +360,12 @@ fn gw(
 
 fn mreq(repeatable: bool) -> ModelRequest {
     ModelRequest {
-            minimal_thinking: false,
         system_prompt: "s".into(),
         messages: vec![],
         replay_policy: if repeatable { ReplayPolicy::ReadOnly } else { ReplayPolicy::Never },
         timeout: Duration::from_secs(5),
+        minimal_thinking: false,
+        thinking_effort: None,
     }
 }
 
@@ -718,11 +720,12 @@ mod tool_loop {
 
     fn request() -> ModelRequest {
         ModelRequest {
-                minimal_thinking: false,
             system_prompt: "s".into(),
             messages: vec![Message::new("user", "hi")],
             replay_policy: ReplayPolicy::Never,
             timeout: Duration::from_secs(5),
+            minimal_thinking: false,
+            thinking_effort: None,
         }
     }
 
