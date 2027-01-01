@@ -23,7 +23,7 @@
 | 7 | P1 | [~] | تشخیص قطعی HTTP 400 / INVALID_ARGUMENT | مستقل |
 | 8 | P1 | [~] | عنوان موضوعیِ تدریجی با حفظ rename دستی | مستقل |
 | 9 | P1 | [~] | کندی، بسته‌شدن درخواست و تشخیص علت | مستقل |
-| 10 | P1 | [~] | اتصال واقعی Memory معنایی به Chat/Live و حذف full scan | مستقل |
+| 10 | P1 | [~] | retrieval کاندیدمحور و embedding محدود در Memory؛ wiring production/Live باقی است | مستقل |
 | 12 | P1 | [~] | جلوگیری از موفقیت کاذب پاسخ خالی/ناقص Provider | مستقل |
 | 13 | P1 | [~] | گزارش صحیح شکست ذخیرهٔ پاسخ دستیار | مستقل |
 | 14 | P1 | [~] | جلوگیری از گم‌شدن turnهای تاریخچهٔ Live | مستقل |
@@ -267,35 +267,38 @@
 **معیار بستن:** علت با trace تعیین شود، گلوگاه اثبات‌شده اصلاح شود و مدل علت بی‌شاهد نسازد.
 
 ---
-## 10. BUG-010 — Memory معنایی در مسیر واقعی Chat/Live متصل نیست و ساخت context اسکن گسترده دارد
+## 10. BUG-010 — Memory معنایی در مسیر واقعی Chat/Live و هزینهٔ ساخت context
 
 **اولویت:** P1 — زیاد  
 **پلتفرم:** Windows و Android؛ Chat و Gemini Live  
 **وضعیت:** [~]  
 **ارجاع قبلی:** BUG-128
 
-**شواهد اجرایی بررسی عمیق:**
-- `rust/aone_app/src/memory_emotion/memory.rs` متد `build_context` را با `prompt::build_block` اجرا می‌کند؛ این مسیر retrieval برداری را فراخوانی نمی‌کند.
-- متد جداگانهٔ `retrieve_with_embedding` در همان ماژول وجود دارد و از `EmbeddingPurpose::Query` و `retrieve_hybrid` استفاده می‌کند، اما در مسیر تولید context چت فراخوانی نمی‌شود.
-- `rust/aone_host/src/bootstrap.rs` سرویس production را با `MemoryEmotionServices::new_with_legacy_files` می‌سازد؛ binding اختیاری embedding را تزریق نمی‌کند. تست‌های embedding در `rust/aone_app/src/memory_emotion.rs` از constructor جداگانهٔ `new_with_legacy_files_and_embedding` استفاده می‌کنند و به‌تنهایی اتصال production را اثبات نمی‌کنند.
-- مسیر Chat، `memory.build_context(..., Some(user_text), ...)` را صدا می‌زند، اما در نهایت همان مسیر lexical را اجرا می‌کند. مسیر Live در `bootstrap.rs` از `build_context(..., None, ...)` استفاده می‌کند؛ در نتیجه query موضوعی برای انتخاب خاطرات مرتبط نمی‌دهد.
-- `rust/memory_engine/src/prompt/build.rs` برای ساخت prompt تا ۱۰٬۰۰۰ Fact و ۱۰٬۰۰۰ Summary را از Store می‌خواند. بنابراین سقف top-k در retrieval مستقل، full-scan ساخت context را برطرف نکرده است.
-- مهلت ۲۵ میلی‌ثانیه‌ای موجود مربوط به flush مشاهده‌هاست، نه کل retrieval و ساخت context؛ برای کل مسیر build_context deadline/cancellation سراسری دیده نمی‌شود.
+**شواهد ریشه‌ای:**
+- `MemoryHandle::build_context` قبلاً فقط `prompt::build_block` را صدا می‌زد و vector binding را به builder نمی‌داد؛ متد جداگانهٔ `retrieve_with_embedding` در مسیر context تولیدی مصرف نمی‌شد.
+- bootstrap تولیدی `MemoryEmotionServices::new_with_legacy_files` را بدون embedding binding می‌ساخت. در کل درخت سورس، implementation واقعی `MemoryEmbeddingPort` برای provider تولیدی وجود ندارد؛ فقط مرز interface و fake provider تست دیده می‌شود.
+- Gemini Live فقط هنگام ساخت setup و پیش از دریافت گفتار کاربر، یک memory block بدون query می‌گیرد.
+- `prompt/build.rs` پیش از اصلاح، برای هر turn حداکثر ۱۰٬۰۰۰ Fact و ۱۰٬۰۰۰ Summary را از SQLite می‌خواند، حتی وقتی retrieval فقط چند candidate برمی‌گرداند.
 
-**کار لازم:**
-- مسیر production برای هر شخصیت به embedding provider معتبر و قرارداد model/index version متصل شود؛ نبود، timeout، شکست provider یا ناسازگاری نسخه باید به fallback lexical محدود و قابل ردیابی منتهی شود.
-- Chat و Live هر دو query واقعی پیام/گفتار جاری را به retrieval بدهند؛ Live نباید بدون دلیل کل حافظه را به‌عنوان context عمومی وارد کند.
-- retrieval معنایی/lexical hybrid به‌صورت candidate-based و top-k در مسیر build context مصرف شود؛ خواندن کل ۱۰٬۰۰۰ رکورد در هر پیام حذف یا به کار نگهداریِ خارج از مسیر latency منتقل شود.
-- deadline و cancellation از مرز Chat/Live تا embedding، retrieval، ranking و prompt assembly امتداد یابد؛ provider یا worker کند نباید پاسخ را بی‌نهایت معطل کند.
-- facts هویتی، داده‌های زمانی منقضی‌شده و خاطرات نامرتبط از محتوای موضوعی جدا شوند؛ دادهٔ یک شخصیت به شخصیت دیگر نشت نکند.
-- benchmark روی ۱هزار، ۱۰هزار و ۱۰۰هزار Fact برای حالت lexical، hybrid، provider unavailable و deadline-expired روی Windows ثبت شود.
+**اصلاحات انجام‌شده در این مرحله:**
+- prompt query-aware اکنون ابتدا `retrieve_hybrid` را اجرا می‌کند و فقط Factهای candidate را با `facts_by_ids` از SQLite بارگذاری می‌کند؛ رکورد کامل شامل تاریخ اعتبار، وضعیت، tier، منبع و زنجیرهٔ supersedes حفظ می‌شود.
+- ساخت prompt بدون query نیز پنجرهٔ bounded از Factهای اخیر می‌خواند و حداکثر سه Fact هویتی pinned را جداگانه حفظ می‌کند؛ full scan ده‌هزار‌تایی حذف شده است.
+- بارگذاری Summary از ۱۰٬۰۰۰ به ۶۴ رکورد محدود شده است؛ query و rank فقط روی همین پنجرهٔ محدود انجام می‌شود.
+- `MemoryHandle::build_context` اکنون در صورت وجود embedding binding معتبر، query embedding را با deadline مستقل ۲۵ms می‌گیرد و model tag، index version و flat-index cap همان binding را به `build_block_hybrid` می‌دهد. نبود provider، خطای embed، پاسخ ناقص یا deadline expiry به retrieval lexical محدود fallback می‌کند.
+- آزمون `memory_embedding_provider_indexes_and_query_failure_falls_back_to_lexical` اکنون prompt production را هم از مسیر hybrid و هم از مسیر timeout/fallback بررسی می‌کند.
+
+**باقی‌ماندهٔ بحرانی:**
+- هنوز هیچ adapter واقعی برای provider embedding در سورس نیست و bootstrap production binding نمی‌سازد؛ بنابراین مسیر فعلی در production همچنان lexical است تا provider معتبر و تنظیمات/credential آن اضافه و تزریق شوند. Fake تست جای provider واقعی نیست.
+- Live query-less می‌ماند؛ API فعلی `LiveMemoryProvider` هنگام ایجاد session یک رشتهٔ ثابت می‌دهد و query گفتار جاری را دریافت نمی‌کند. برای retrieval موضوعی در طول Live، باید قرارداد تازه‌ای برای به‌روزرسانی امن memory با query هر turn طراحی و در Android/Windows یکسان اجرا شود.
+- deadline/cancellation فعلی ۲۵ms فقط فراخوانی embedding query را محدود می‌کند؛ deadline سراسریِ SQL retrieval، ranking، summary و prompt assembly از مرز Chat/Live تا انتها هنوز اثبات یا اضافه نشده است.
+- benchmark قابل تکرار ۱k/۱۰k/۱۰۰k Fact و تست isolation/version mismatch/expiry/cancellation در مسیر production باقی است.
 
 **پذیرش:**
-- trace یک درخواست واقعی Chat و یک نشست Live نشان دهد هر دو query-aware retrieval را از مسیر production مصرف می‌کنند.
-- تست production wiring ثابت کند embedding provider در startup واقعی تزریق شده است؛ تست isolated یک constructor به‌تنهایی کافی نیست.
-- با قطع یا timeout سرویس embedding، پاسخ با fallback lexical در deadline باقی بماند.
-- هیچ full scan حجیم در مسیر synchronous هر پیام باقی نماند؛ benchmark و بودجهٔ زمانی ثبت شده باشد.
-- تست‌های semantic relevance، identity pinning، expiry، isolation، version mismatch، cancellation و 100k-record regression موفق باشند.
+- adapter واقعی و binding نسخه‌دار از bootstrap production به Memory تزریق شود؛ failure/timeout باید در deadline به lexical fallback منتهی شود.
+- Chat از متن همان پیام برای retrieval استفاده کند و Live در هر turn گفتار، query مرتبط داشته باشد، بدون اینکه Memory نامرتبط یا اطلاعات شخصیت دیگر وارد prompt شود.
+- هیچ query prompt یا Live startup، corpus کامل Fact/Summary را scan نکند.
+- deadline و cancellation کل مسیر و benchmark ۱k/۱۰k/۱۰۰k ثبت شوند.
+- تست‌های semantic relevance، identity pinning، expiry، version mismatch، provider unavailable، cancellation و isolation روی مسیر production اجرا شوند.
 
 ## 12. BUG-012 — Provider می‌تواند پاسخ خالی یا ناقص را موفق اعلام کند
 
