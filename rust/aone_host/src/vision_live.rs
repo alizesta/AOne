@@ -493,6 +493,7 @@ impl VisionLiveController {
     }
 
     fn start(&self, config: VisionLiveConfig) -> Result<(), String> {
+        aone_voice_live_bridge::set_camera_frames(config.source.camera());
         if cfg!(target_os = "android") || !config.source.screen() {
             return self.start_app_frames(config);
         }
@@ -633,6 +634,7 @@ impl VisionLiveController {
     }
 
     pub fn stop(&self) -> bool {
+        aone_voice_live_bridge::set_camera_frames(false);
         let has_worker = self.inner.lifecycle.lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .worker

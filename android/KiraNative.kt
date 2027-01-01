@@ -11,8 +11,11 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -59,6 +62,7 @@ import android.util.DisplayMetrics
 import android.util.Base64
 import android.util.Size
 import android.view.Gravity
+import android.view.Surface
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
@@ -83,6 +87,8 @@ abstract class KiraActivity : TauriActivity() {
   private var cameraThread: HandlerThread? = null
   private var cameraHandler: Handler? = null
   private var cameraReader: ImageReader? = null
+  private var cameraPreview: ImageReader? = null
+  private var cameraWanted = false
   private var cameraDevice: CameraDevice? = null
   private var cameraSession: CameraCaptureSession? = null
   private var cameraActive = false
@@ -379,7 +385,8 @@ abstract class KiraActivity : TauriActivity() {
       if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
         dispatchCamera("permission", "granted")
       } else {
-        dispatchCamera("permission", "denied", "Camera permission was denied.")
+        cameraWanted = false
+        dispatchCamera("permission", "denied")
       }
       return
     }
@@ -587,6 +594,7 @@ abstract class KiraActivity : TauriActivity() {
   }
 
   private fun handleCamera(action: String) {
+    cameraWanted = action != "stop"
     when (action) {
       "permission" -> requestCameraPermission()
       "start" -> startCamera()
@@ -641,15 +649,32 @@ abstract class KiraActivity : TauriActivity() {
     stopCamera(null)
     val thread = HandlerThread("aone-android-camera").apply { start() }
     val handler = Handler(thread.looper)
+    // Exposure and focus only settle while a preview is running, so feed a small throwaway one.
+    val previewSize = map?.getOutputSizes(ImageFormat.YUV_420_888)
+      ?.filter { it.width <= size.width && it.height <= size.height }
+      ?.maxByOrNull { it.width.toLong() * it.height.toLong() }
+      ?: size
     val reader = runCatching { ImageReader.newInstance(size.width, size.height, ImageFormat.JPEG, 2) }
-      .getOrElse {
-        thread.quitSafely()
-        dispatchCamera("error", "The camera image reader could not be created.")
-        return
-      }
+      .getOrNull()
+    val preview = runCatching {
+      ImageReader.newInstance(previewSize.width, previewSize.height, ImageFormat.YUV_420_888, 2)
+    }.getOrNull()
+    if (reader == null || preview == null) {
+      reader?.close()
+      preview?.close()
+      thread.quitSafely()
+      dispatchCamera("error", "The camera image reader could not be created.")
+      return
+    }
     cameraThread = thread
     cameraHandler = handler
     cameraReader = reader
+    cameraPreview = preview
+    preview.setOnImageAvailableListener({ source ->
+      runCatching { source.acquireLatestImage()?.close() }
+    }, handler)
+    val sensorOrientation = characteristics?.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+    val front = characteristics?.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
     lastCameraFrameAt = 0L
     reader.setOnImageAvailableListener({ source ->
       val image = runCatching { source.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
@@ -661,7 +686,7 @@ abstract class KiraActivity : TauriActivity() {
         val now = SystemClock.elapsedRealtime()
         if (bytes.size >= 4 && now - lastCameraFrameAt >= CAMERA_FRAME_INTERVAL_MS) {
           lastCameraFrameAt = now
-          dispatchCameraFrame(bytes)
+          dispatchCameraFrame(upright(bytes, sensorOrientation, front))
         }
       } finally {
         image.close()
@@ -678,16 +703,25 @@ abstract class KiraActivity : TauriActivity() {
           cameraDevice = camera
           val surface = reader.surface
           runCatching {
-            camera.createCaptureSession(listOf(surface), object : CameraCaptureSession.StateCallback() {
+            camera.createCaptureSession(listOf(surface, preview.surface), object : CameraCaptureSession.StateCallback() {
               override fun onConfigured(session: CameraCaptureSession) {
                 if (cameraDevice !== camera || cameraThread !== thread) {
                   session.close()
                   return
                 }
                 cameraSession = session
+                runCatching {
+                  val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                    addTarget(preview.surface)
+                    set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO)
+                    set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                    set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                  }.build()
+                  session.setRepeatingRequest(request, null, handler)
+                }
                 cameraActive = true
                 dispatchCamera("started")
-                scheduleCameraCapture(0L)
+                scheduleCameraCapture(CAMERA_WARMUP_MS)
               }
 
               override fun onConfigureFailed(session: CameraCaptureSession) {
@@ -731,8 +765,9 @@ abstract class KiraActivity : TauriActivity() {
         camera.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
           addTarget(cameraReader?.surface ?: return)
           set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO)
+          set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
           set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
-          set(CaptureRequest.JPEG_QUALITY, 78.toByte())
+          set(CaptureRequest.JPEG_QUALITY, CAMERA_JPEG_QUALITY.toByte())
         }.build()
       }.getOrNull()
       if (request == null) {
@@ -785,10 +820,36 @@ abstract class KiraActivity : TauriActivity() {
     cameraDevice = null
     cameraReader?.let { reader -> runCatching { reader.close() } }
     cameraReader = null
+    cameraPreview?.let { reader -> runCatching { reader.close() } }
+    cameraPreview = null
     cameraHandler = null
     cameraThread?.let { thread -> runCatching { thread.quitSafely() } }
     cameraThread = null
     if (wasActive && event != null) dispatchCamera(event)
+  }
+
+  /** Turns the sensor picture the way the phone is held; the model does not read EXIF. */
+  private fun upright(bytes: ByteArray, sensorOrientation: Int, front: Boolean): ByteArray {
+    @Suppress("DEPRECATION")
+    val device = when (windowManager.defaultDisplay.rotation) {
+      Surface.ROTATION_90 -> 90
+      Surface.ROTATION_180 -> 180
+      Surface.ROTATION_270 -> 270
+      else -> 0
+    }
+    val degrees = (sensorOrientation + (if (front) device else 360 - device)) % 360
+    if (degrees == 0) return bytes
+    return runCatching {
+      val picture = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+      val turned = Bitmap.createBitmap(
+        picture, 0, 0, picture.width, picture.height, Matrix().apply { postRotate(degrees.toFloat()) }, true
+      )
+      val out = ByteArrayOutputStream()
+      turned.compress(Bitmap.CompressFormat.JPEG, CAMERA_JPEG_QUALITY, out)
+      if (turned !== picture) turned.recycle()
+      picture.recycle()
+      out.toByteArray()
+    }.getOrDefault(bytes)
   }
 
   private fun dispatchCameraFrame(bytes: ByteArray) {
@@ -844,7 +905,11 @@ abstract class KiraActivity : TauriActivity() {
       KiraService.overlayPermissionChanged(true)
       return
     }
-    if (overlaySettingsOpen) return
+    // The settings screen stops this activity, and with it the camera of a starting Live
+    // Vision run. Never open it then, and otherwise ask only once.
+    val prefs = getSharedPreferences("aone", Context.MODE_PRIVATE)
+    if (overlaySettingsOpen || cameraWanted || prefs.getBoolean("overlay_asked", false)) return
+    prefs.edit().putBoolean("overlay_asked", true).apply()
     overlaySettingsOpen = true
     dispatchLive("permission_required", "Allow Avan to display over other apps to show Island Mode.")
     runCatching {
@@ -882,6 +947,8 @@ abstract class KiraActivity : TauriActivity() {
     const val MAX_CAMERA_FRAME_BYTES = 4 * 1024 * 1024
     const val CAMERA_FRAME_INTERVAL_MS = 2_000L
     const val CAMERA_RETRY_INTERVAL_MS = 4_000L
+    const val CAMERA_WARMUP_MS = 900L
+    const val CAMERA_JPEG_QUALITY = 78
   }
 }
 

@@ -148,6 +148,9 @@ export default function ChatWorkspace({ locale = "fa" }) {
   }, [draft]);
   const [liveActive, setLiveActive] = useState(false);
   const [liveBusy, setLiveBusy] = useState(false);
+  // Android Live vision can be cancelled while it is still connecting.
+  const [eyeConnecting, setEyeConnecting] = useState(false);
+  const eyeStartRef = useRef(null);
   const lastSpokenRef = useRef("");
   const [renameTarget, setRenameTarget] = useState("");
   const [renameDraft, setRenameDraft] = useState("");
@@ -1059,13 +1062,14 @@ export default function ChatWorkspace({ locale = "fa" }) {
     }, 2000);
     return () => window.clearInterval(timer);
   }, [liveActive, call, loadMessages, loadConversations]);
-  const waitForLiveReady = async (characterId) => {
+  const waitForLiveReady = async (characterId, isCancelled) => {
     const startedAt = Date.now();
     // Longer than the Host's 75 s startup budget, so its real error arrives before we give up.
     const deadline = startedAt + 80_000;
     let latest = null;
     let observedOpening = false;
     while (Date.now() < deadline) {
+      if (isCancelled?.()) throw new Error("cancelled");
       latest = await call("voice.status", {}, characterId);
       if (isGeminiLiveReady(latest)) return latest;
       observedOpening ||= latest?.opening === true;
@@ -1146,7 +1150,7 @@ export default function ChatWorkspace({ locale = "fa" }) {
     const command = { operation: "start", route: "gemini_live" };
     if (options.requireGeminiLive === true) command.require_gemini_live = true;
     await call("voice.command", command, characterId);
-    await waitForLiveReady(characterId);
+    await waitForLiveReady(characterId, options.isCancelled);
     setLiveActive(true);
   };
   const dictationMessage = cause => {
@@ -1271,8 +1275,13 @@ export default function ChatWorkspace({ locale = "fa" }) {
   }, []);
 
   const toggleAndroidEye = async () => {
-    if (liveBusy) return;
     const androidVision = /** @type {any} */ (window).aoneAndroidVision;
+    if (eyeStartRef.current) {
+      eyeStartRef.current.cancelled = true;
+      androidVision?.stop();
+      return;
+    }
+    if (liveBusy) return;
     if (!androidVision?.available) {
       failStatus(new Error(fa
         ? "پل دوربین Android در این نسخه در دسترس نیست."
@@ -1283,24 +1292,36 @@ export default function ChatWorkspace({ locale = "fa" }) {
     const id = activeCharacterRef.current;
     const turningOn = !eyeEnabled;
     let startedLive = false;
+    const start = { cancelled: false };
+    const isCancelled = () => start.cancelled;
+    const alive = () => { if (start.cancelled) throw new Error("cancelled"); };
     try {
       if (turningOn) {
+        eyeStartRef.current = start;
+        setEyeConnecting(true);
+        setStatusMessage(fa ? "در حال وصل شدن دید زنده… برای لغو دوباره بزن." : "Connecting Live vision… tap again to cancel.");
         await androidVision.requestPermission();
+        alive();
         await call("vision.set_eye_enabled", { enabled: true, user_confirmed: true }, id);
         if (!liveActive) {
           startedLive = true;
-          await startLive(id, { requireGeminiLive: true });
+          await startLive(id, { requireGeminiLive: true, isCancelled });
         } else {
-          await waitForLiveReady(id);
+          await waitForLiveReady(id, isCancelled);
         }
+        alive();
         await call("vision.start_live", { user_confirmed: true }, id);
-        await androidVision.start();
+        alive();
+        await androidVision.start(id);
+        alive();
         setEyeEnabled(true);
         setCaptureAvailable(true);
+        setStatusMessage("");
       } else {
         androidVision.stop();
         try { await call("vision.stop_live", {}, id); } catch { /* Camera is already stopped. */ }
-        if (liveActive) await stopLive();
+        // Stop the voice even while it is reconnecting and does not look active.
+        try { await stopLive(); } catch { setLiveActive(false); }
         await call("vision.set_eye_enabled", { enabled: false, user_confirmed: true }, id);
         setEyeEnabled(false);
         setCaptureAvailable(false);
@@ -1315,8 +1336,11 @@ export default function ChatWorkspace({ locale = "fa" }) {
         setEyeEnabled(false);
         setCaptureAvailable(false);
       }
-      failStatus(error);
+      if (start.cancelled) setStatusMessage("");
+      else failStatus(error);
     } finally {
+      eyeStartRef.current = null;
+      setEyeConnecting(false);
       setLiveBusy(false);
       void refreshLive();
     }
@@ -1856,7 +1880,7 @@ export default function ChatWorkspace({ locale = "fa" }) {
             {IS_ANDROID ? <>
               <button className="aone-composer-tool aone-composer-attach" type="button" disabled={!bridgeReady || loading || busy || attachmentBusy}
                 title={text.attachment} aria-label={text.attachment} onClick={() => fileInputRef.current?.click()}><Icon name="plus" /></button>
-              <button className={eyeEnabled ? "aone-composer-tool is-on" : "aone-composer-tool"} type="button" aria-pressed={eyeEnabled} disabled={!bridgeReady || loading || liveBusy}
+              <button className={eyeEnabled || eyeConnecting ? "aone-composer-tool is-on" : "aone-composer-tool"} type="button" aria-pressed={eyeEnabled || eyeConnecting} disabled={!bridgeReady || loading || (liveBusy && !eyeConnecting)}
                 title="Eye Vision" aria-label="Eye Vision" onClick={() => void toggleEye()}><Icon name="eye" /></button>
               <button className={webSearch ? "aone-composer-tool is-on" : "aone-composer-tool"} type="button" aria-pressed={webSearch} disabled={!bridgeReady || loading}
                 title={webSearch ? (fa ? "جست‌وجوی وب روشن است" : "Web search is on") : (fa ? "جست‌وجوی وب خاموش است" : "Web search is off")}
@@ -1917,7 +1941,7 @@ export default function ChatWorkspace({ locale = "fa" }) {
           {IS_ANDROID && <button type="button" className={autoSpeak && !liveActive ? "is-on" : ""} aria-pressed={autoSpeak} disabled={!bridgeReady || loading}
             title={liveActive ? (fa ? "در مکالمه‌ی زنده، TTS محلی خاموش است" : "Local TTS is off during live conversation") : (fa ? "خواندن خودکار پاسخ‌ها با TTS" : "Read replies aloud with TTS")}
             onClick={() => { lastSpokenRef.current = ""; setAutoSpeak(value => !value); }}><Icon name="wave" /><span>{fa ? "صدا" : "Voice"}</span></button>}
-          <button type="button" className={eyeEnabled ? "is-on" : ""} aria-pressed={eyeEnabled} disabled={!bridgeReady || loading || liveBusy}
+          <button type="button" className={eyeEnabled || eyeConnecting ? "is-on" : ""} aria-pressed={eyeEnabled || eyeConnecting} disabled={!bridgeReady || loading || (liveBusy && !eyeConnecting)}
             title={eyeEnabled ? (fa ? "خاموش کردن Eye Vision" : "Turn Eye Vision off") : (fa ? "Eye Vision: ببیند، حرف بزند و بخواند" : "Eye Vision: see, talk and read")}
             onClick={() => void toggleEye()}><Icon name="eye" /><span>Eye Vision</span></button>
         </div>

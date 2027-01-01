@@ -569,7 +569,9 @@ where
     instruction = crate::chat::with_owner_persona(&instruction, &setting_string(settings, "persona").unwrap_or_default());
     instruction = aone_chat::context::with_memory(&instruction, &live_memory_block(&profile.id));
     instruction.push_str("\n\nWhen screen frames arrive, read them closely (text, numbers, buttons, game state) and answer \
-        with concrete details and a useful next step, like a knowledgeable friend. If something is unreadable, say so.");
+        with concrete details and a useful next step, like a knowledgeable friend. If something is unreadable, say so. \
+        Frames may also come from the user's camera and show the real world they are pointing it at: then answer about \
+        what is there, and do not call it a screen.");
     let web_search = setting_value(settings, "web_search").ok().and_then(|v| v.as_bool()).unwrap_or(true);
     if web_search {
         instruction.push_str(LIVE_SEARCH_GUIDANCE);
