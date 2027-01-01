@@ -139,6 +139,7 @@ impl MemoryHandle {
             query_vector.as_deref(),
             model_tag,
             index_version,
+            flat_index_cap,
             prompt::FACTS_SHOWN,
             budget.min(prompt::DEFAULT_BLOCK_BUDGET),
         )
