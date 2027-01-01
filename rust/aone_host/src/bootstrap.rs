@@ -628,7 +628,8 @@ fn load_provider_routing(
         is_google: true,
         supports_vision: true,
         vision_enabled: true,
-    }]);
+    
+        thinking_effort: None,}]);
     // Legacy provider metadata is intentionally not exposed through generic settings.get,
     // because these root objects are outside the public schema. Read a redacted projection
     // from the Settings owner so custom routes and their protected credentials stay aligned.
@@ -1935,7 +1936,8 @@ mod route_preference_tests {
             is_google: false,
             supports_vision: false,
             vision_enabled: false,
-        }
+        
+            thinking_effort: None,}
     }
 
     fn plan(manual: &str, failover: Option<bool>) -> Vec<String> {
