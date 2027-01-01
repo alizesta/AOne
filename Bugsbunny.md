@@ -31,7 +31,7 @@
 | 16 | P1 | [~] | اتصال end-to-end کتابخانهٔ Skills به نصب و prompt | یکپارچه‌سازی Runtime |
 | 17 | P2 | [ ] | backend آماده؛ گسترش custom provider به Chat نیازمند تصمیم مالک است | مستقل |
 | 18 | P2 | [~] | جلوگیری از نمایش ورود Firebase در build بدون تنظیمات | مستقل |
-| 22 | P1 | [~] | تفکیک Android WebView picker از Tauri path picker و اصلاح MIME/نام فایل | مستقل |
+| 22 | P1 | [~] | Android SAF picker، MIME واقعی و basename امن برای پیوست‌ها | مستقل |
 
 ترتیب ۲ تا ۶ عمدی است: ابتدا نشست Live، سپس هویت مستقل هر اجرای Vision، lifecycle و retry اندروید، و در پایان صحت انتهابه‌انتهای فریم. باگ‌های ۱۲ تا ۱۸ مستقل از زنجیرهٔ Vision هستند و می‌توانند موازی بررسی شوند. منشأ دقیق قطع‌های گزارش‌شده هنوز با trace واقعی دستگاه اثبات نشده؛ موارد زیر رفتارهای کد و شکاف‌های آزمونِ مشاهده‌شده‌اند، نه ادعای علت قطعی شبکه.
 ---
@@ -540,28 +540,43 @@
 
 
 
-## 22. BUG-022 — ردشدن فایل PNG هنگام پیوست در Android به‌عنوان نوع پشتیبانی‌نشده
+## 22. BUG-022 — ردشدن PNG هنگام پیوست Android و افشای path محلی در خطا
 
 **اولویت:** P1 — زیاد  
-**پلتفرم:** Android؛ انتخاب و ارسال فایل در Chat  
-**وضعیت:** [~] — برداشته‌شده توسط ChatGPT (۱ ژانویهٔ ۲۰۲۷)  
-**گزارش مالک (۱ ژانویهٔ ۲۰۲۷):** هنگام انتخاب تصویر PNG از مسیر محلی `/storage/emulated/0/Pictures/file_0000000098c091f59e07daf45103196b.png`، آوان خطای زیر را نمایش می‌دهد:
+**پلتفرم:** Android و Desktop؛ انتخاب و ارسال فایل در Chat  
+**وضعیت:** [~] — برداشته‌شده توسط ChatGPT (۱ ژانویهٔ ۲۰۲۷)
 
-`Unsupported file type: %2Fstorage%2Femulated%2F0%2FPictures%2Ffile_0000000098c091f59e07daf45103196b.png`
+**گزارش مالک:** انتخاب PNG از `/storage/emulated/0/Pictures/` به `Unsupported file type: %2Fstorage%2F...` منتهی می‌شد.
 
-**علت ریشه‌ای تأییدشده در سورس:** `ui/src/platform/native-platform.js::isSupportedAttachment` پسوند فایل را از نام استخراج می‌کند، اما آن را فقط با tokenهای `accept` مثل `image/png` مقایسه می‌کند؛ پس `.png`/`.jpg` با MIME متناظر تطبیق داده نمی‌شوند. همچنین `fileNameFromPath` رشتهٔ path percent-encoded مانند `%2Fstorage%2F...` را بدون decode به‌عنوان نام فایل برمی‌گرداند؛ بنابراین پیام خطا مسیر داخلی را افشا می‌کند. رویداد `unsupported_type` دقیقاً در همین لایه تولید می‌شود، پیش از خواندن bytes.
+**علت ریشه‌ای تأییدشده در سورس:**
+- `ui/src/platform/native-platform.js::isSupportedAttachment` پسوندهایی مثل `.png` را با allowlistای مقایسه می‌کرد که برای تصاویر MIMEهایی مثل `image/png` دارد؛ در نتیجه فرمت‌های تصویری مجاز رد می‌شدند.
+- `fileNameFromPath` مسیر percent-encoded را decode نمی‌کرد و کل path به‌عنوان نام فایل/پیام خطا ظاهر می‌شد.
+- Tauri path dialog دسکتاپ برای Android مناسب نبود؛ Android به URIهای scoped از نوع `content://` احتیاج دارد و نباید این URI را به مسیر filesystem فرضی تبدیل کند.
 
-**کار لازم:**
-- مسیر انتخاب فایل Android را از Tauri path-dialog دسکتاپ جدا کن؛ روی Android از file input/WebView picker استفاده شود تا `content://` توسط WebView/Android resolve و به File object قابل‌خواندن تبدیل شود.
-- در مسیرهای native path دسکتاپ، MIMEهای تصویری allowlist با پسوند متناظر map شوند و path برای نام نمایشی دقیقاً یک‌بار decode شود؛ path اصلی که `fs.stat/readFile` پذیرفته را بی‌جهت تغییر نده.
-- مسیر کامل پیوست از Android document/photo picker تا UI و Host بررسی شود؛ مشخص شود کدام لایه رشتهٔ URI/path را به‌عنوان file type تفسیر می‌کند.
-- `content://` URI و فایل‌های `file://`/مسیر محلی به‌درستی resolve شوند؛ MIME type از ContentResolver یا metadata معتبر دریافت شود و پسوند فایل فقط fallback باشد.
-- percent-encoding مسیر فقط در مرز درست و دقیقاً یک‌بار decode شود؛ مسیر encode‌شده نباید به‌جای `image/png`، `image/jpeg` یا MIME واقعی وارد allowlist شود.
-- اعتبارسنجی MIME و پسوند با محتوای واقعی فایل سازگار باشد؛ محدودیت نوع فایل حفظ شود و راه میان‌بر ناامن برای پذیرش همهٔ فایل‌ها ایجاد نشود.
-- خطای UI نوع/MIME ردشده را نمایش دهد، نه مسیر مطلق داخلی فایل کاربر را.
+**اصلاحات انجام‌شده:**
+- helper مستقل `ui/src/chat/attachment-file.js` نام مسیر، URIهای `file://`/`content://`، basename، پسوند و MIME را normalize می‌کند؛ فقط آخرین segment و دقیقاً یک بار decode می‌شود.
+- تطبیق accept، هم extension و هم MIME معادل را می‌پذیرد؛ allowlist همچنان محدود است و فایل ناشناخته به‌صورت عمومی مجاز نشده است.
+- روی Desktop مسیر Tauri و `fs.stat/readFile` حفظ شده، اما نام نمایشی sanitize می‌شود و native File با MIME متناسب ساخته می‌شود.
+- روی Android، کلیک ورودی فایل به Native Bridge می‌رسد؛ `KiraNative.kt` از `ACTION_OPEN_DOCUMENT` و `ContentResolver` برای خواندن URI واقعی استفاده می‌کند. نام با `OpenableColumns.DISPLAY_NAME` و MIME با `ContentResolver.getType` گرفته می‌شود؛ fallback MIME فقط برای پسوندهای تصویری شناخته‌شده است.
+- Android انتخاب چندفایلی را با سقف ۵ فایل، سقف مجموع ۳ MiB، سقف تصویر ۳ MiB و سقف فایل دیگر ۲ MiB محدود می‌کند. URI خام به UI داده نمی‌شود؛ payload شامل نام، MIME، اندازه و bytes است و metadata قبل از evaluateJavascript به Base64 UTF-8 تبدیل می‌شود.
+- UI payload را به Fileهای واقعی تبدیل می‌کند و از همان `addFiles`، preview، محدودیت‌ها و IPC مشترک Chat عبور می‌دهد؛ fallback رویداد `aone-native-files-ready` نیز برای WebViewهایی که DragEvent/DataTransfer ندارند مصرف‌کننده دارد.
+- پیام‌های خطای native، FileReader و محدودیت اندازه فقط basename را نشان می‌دهند، نه path داخلی.
 
-**پذیرش:**
-- انتخاب و ارسال PNG از مسیر گزارش‌شده بدون خطای Unsupported file type انجام شود.
-- JPEG، WebP و انواع فایل مجاز فعلی نیز در Android regression تست شوند؛ نوع غیرمجاز همچنان با پیام قابل فهم رد شود.
-- هر دو مسیر `content://` و فایل‌های دارای فاصله، حروف غیرلاتین و percent-encoding تست شوند.
-- نام/مسیر محلی فایل و محتوای آن در log یا پیام خطا افشا نشود.
+**Regression tests اضافه‌شده:**
+- مسیر percent-encoded، file URI، content URI، فاصله، backslash و نام فارسی.
+- decode ناقص/percent literal بدون crash یا double-decode.
+- mapping پسوندهای PNG/JPEG/GIF/WebP به MIME واقعی.
+- تطبیق allowlist MIME/extension و رد BMP/extension ناشناخته.
+- عدم نمایش path مطلق در native error و انتخاب مسیر picker Android در برابر Desktop.
+
+**شواهد آزمون فعلی:**
+- UI checks روی commit `178fe2a72999e47f9860aa190695353c4e9685e8` موفق شد؛ bridge contract، typecheck، تست‌های UI و production build pass شدند.
+- Android APK برای commit `ca3b73925afa24efd3c330979335a83c315fd0b6` در صف/در حال اجرا بود؛ سپس event payload برای جلوگیری از تزریق نام فایل به JavaScript ایمن‌تر شد و commit `5c272da76f07c05006e289955c74b16a67a4700c` اجرا را دوباره trigger کرده است.
+- APK نهاییِ شامل آخرین تغییرات Kotlin هنوز PASS نشده؛ آزمون واقعی روی دستگاه Android نیز باقی است.
+
+**پذیرش باقی‌مانده:**
+- Android APK از HEAD نهایی بدون خطای Kotlin/Gradle ساخته شود.
+- روی دستگاه واقعی، انتخاب PNG از Pictures، JPEG، WebP و فایل متنی مجاز از SAF اجرا شود؛ bytes به Host برسد و preview/ارسال Chat انجام شود.
+- لغو picker، انتخاب بیش از ۵ فایل، فایل بزرگ، URI با نام غیرلاتین و provider فاقد display name به‌درستی مدیریت شوند.
+- فایل غیرمجاز همچنان رد شود و هیچ URI/path محلی در UI یا log افشا نشود.
+
