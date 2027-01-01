@@ -337,6 +337,7 @@ impl ModelReflector {
                     let body = build_model_reflection_body(&turn.user_text, &turn.reply, &facts);
                     let request = ModelRequest {
                             minimal_thinking: false,
+                        thinking_effort: None,
                         system_prompt: MODEL_REFLECTION_PROMPT.to_owned(),
                         messages: vec![Message::new("user", &body)],
                         replay_policy: aone_chat::retry::ReplayPolicy::ReadOnly,
