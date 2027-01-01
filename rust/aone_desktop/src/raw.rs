@@ -79,7 +79,6 @@ pub const DEFAULT_MOVE_DURATION_MS: i64 = 240;
 pub const MIN_MOVE_DURATION_MS: i64 = 60;
 pub const MAX_MOVE_DURATION_MS: i64 = 2_000;
 pub(crate) const INPUT_FRAME_INTERVAL_MS: u64 = 16;
-pub(crate) const DEFAULT_DRAG_DURATION_MS: u64 = DEFAULT_MOVE_DURATION_MS as u64;
 
 /// Number of pointer samples for the bounded, approximately 60 Hz trajectory.
 pub(crate) fn trajectory_steps(duration_ms: u64) -> usize {
