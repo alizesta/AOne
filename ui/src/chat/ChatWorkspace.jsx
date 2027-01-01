@@ -783,7 +783,7 @@ export default function ChatWorkspace({ locale = "fa" }) {
         const kind = IMAGE_ATTACHMENT_EXTENSIONS.has(extension) ? "image" : "file";
         const maxBytes = kind === "image" ? MAX_IMAGE_ATTACHMENT_BYTES : MAX_FILE_ATTACHMENT_BYTES;
         if (file.size > maxBytes) {
-          throw new Error(fa ? "حجم فایل از محدودیت مجاز بیشتر است: " + file.name : "File exceeds the supported size: " + file.name);
+          throw new Error(fa ? "حجم فایل از محدودیت مجاز بیشتر است: " + name : "File exceeds the supported size: " + name);
         }
         addedBytes += file.size;
         if (existingBytes + addedBytes > MAX_ATTACHMENT_TOTAL_BYTES) {
