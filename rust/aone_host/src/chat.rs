@@ -84,10 +84,7 @@ impl<R, C> ProfilePrompt<R, C> {
         self
     }
 
-    pub(crate) fn with_skills(
-        mut self,
-        skills: aone_app::skills_service::SkillsHandle,
-    ) -> Self {
+    pub(crate) fn with_skills(mut self, skills: aone_app::skills_service::SkillsHandle) -> Self {
         self.skills = Some(skills);
         self
     }
