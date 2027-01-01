@@ -3,9 +3,9 @@
 این فایل فقط باگ‌هایی را نگه می‌دارد که هنوز پیاده‌سازی، بررسی فنی یا آزمون لازم دارند. موارد تکمیل‌شده حذف می‌شوند؛ مواردی که فقط پذیرش مالک باقی دارند با وضعیت `[a]` مشخص می‌شوند.
 
 **آخرین بازبینی:** 2027-01-02  
-**HEAD مبنای بازبینی:** 795b556f24c2e71ddf5f9c6ecd34aea2a141d0f5؛ آخرین commit ثبت ledger پیش از این بازبینی: 795b556f24c2e71ddf5f9c6ecd34aea2a141d0f5.  
-**آخرین commit تغییر سورس برنامه:** bbebb1fedc997fb81a2f028bc3691872a7bfefef (ثبت تله‌متری هم‌بستهٔ startup در Gemini Live).  
-**CI و شواهد اخیر:** روی commit سورس `1848aa3fae8392bf5cac9660fa1ee2acd018c8a3`، UI checks، Dependency Direction Gate، Android APK و Windows Desktop Installer همگی موفق‌اند (runهای `53081951090`، `53081951085`، `53081951190` و `53081951150`). روی commit جدیدتر `bbebb1f`، Voice Live Transport Verification و Secret Lifecycle Verification موفق‌اند (`53195857074` و `53195857039`) و Android APK نیز موفق است (`53195857105`)؛ Windows Desktop Installer نیز اکنون موفق شده است (`53195857134`). نتیجهٔ CI برای تغییرات مستنداتی HEAD فعلی جداگانه اجرا نشده؛ CI موفق به‌تنهایی پذیرش سخت‌افزار واقعی را ثابت نمی‌کند.
+**HEAD مبنای بازبینی:** 1c68fd0ce7d984b4da2859a442105308385d4a1b؛ آخرین commit ثبت ledger: 1c68fd0ce7d984b4da2859a442105308385d4a1b.  
+**آخرین commit تغییر سورس برنامه:** b5f8ce98a379f58c5ba8093f0363538d17bba2e0 (اصلاح مرز واژه‌ها در عنوان خودکار گفتگو).  
+**CI و شواهد اخیر:** روی commit سورس `1848aa3fae8392bf5cac9660fa1ee2acd018c8a3`، UI checks، Dependency Direction Gate، Android APK و Windows Desktop Installer همگی موفق‌اند (runهای `53081951090`، `53081951085`، `53081951190` و `53081951150`). روی commit جدیدتر `bbebb1f`، Voice Live Transport Verification و Secret Lifecycle Verification موفق‌اند (`53195857074` و `53195857039`) و Android APK نیز موفق است (`53195857105`)؛ Windows Desktop Installer نیز اکنون موفق شده است (`53195857134`). برای commit اصلاح BUG-008، run خودکار CI در پاسخ GitHub ثبت نشد؛ تست Cargo این تغییر هنوز اجرا نشده است. CI موفق به‌تنهایی پذیرش سخت‌افزار واقعی را ثابت نمی‌کند.
 **راهنمای وضعیت:** `[~]` کار فنی/تستی باقی است · `[a]` فقط پذیرش مالک باقی است.  
 **اولویت:** P0 بحرانی · P1 زیاد · P2 متوسط. شماره‌های این فایل از ۱ شروع شده‌اند؛ شناسه‌های قبلی در هر مورد برای حفظ ارجاع اسناد دیگر آمده‌اند.
 
