@@ -26,7 +26,7 @@
 | 10 | P1 | [~] | retrieval کاندیدمحور و embedding محدود در Memory؛ wiring production/Live باقی است | مستقل |
 | 12 | P1 | [~] | جلوگیری از موفقیت کاذب پاسخ خالی/ناقص Provider | مستقل |
 | 13 | P1 | [~] | گزارش صحیح شکست ذخیرهٔ پاسخ دستیار | مستقل |
-| 14 | P1 | [~] | جلوگیری از گم‌شدن turnهای تاریخچهٔ Live | مستقل |
+| 14 | P1 | [~] | صف بدون drop، retry، idempotency و drain تاریخچهٔ Live | مستقل |
 | 15 | P2 | [~] | تفکیک خطای دیتابیس از تاریخچهٔ خالی Live | مستقل |
 | 16 | P1 | [~] | اتصال end-to-end کتابخانهٔ Skills به نصب و prompt | یکپارچه‌سازی Runtime |
 | 17 | P2 | [~] | قرارداد Thinking Effort برای مدل‌ها و Providerهای پشتیبانی‌شده | مستقل |
@@ -334,19 +334,27 @@
 
 **پذیرش:** با تزریق شکست append_turn، ذخیره‌شدن موفق گزارش نشود؛ reconnect وضعیت قابل بازیابی داشته باشد؛ retry یک پیام assistant بیشتر نسازد.
 
-## 14. BUG-014 — صف تاریخچهٔ Gemini Live می‌تواند turnهای صوتی را حذف کند
+## 14. BUG-014 — جلوگیری از گم‌شدن turnهای تاریخچهٔ Live
 
 **اولویت:** P1 — زیاد  
 **پلتفرم:** Windows و Android؛ تاریخچه و Memory مکالمهٔ Live  
 **وضعیت:** [~]
 
-**شواهد قطعی:** در rust/aone_host/src/bootstrap.rs تابع install_composite_tools یک sync_channel با ظرفیت ۲۵۶ برای turnهای صوتی می‌سازد. callback از try_send استفاده می‌کند؛ صف پر یا receiver قطع‌شده پیام را رد می‌کند و فقط eprintln! باقی می‌ماند. Writer نیز شکست create_conversation یا ChatStore::append را فقط log می‌کند و retry ندارد.
+**واقعیت قبلی:** `install_composite_tools` از `sync_channel(256)` و `try_send` استفاده می‌کرد؛ صف پر یا receiver قطع‌شده turn را دور می‌انداخت. Writer هم روی خطای `create_conversation` یا `ChatStore::append` فقط log می‌کرد و retry نداشت.
 
-**اثر:** در مکالمهٔ طولانی یا کندی دیسک، transcript صوتی ناقص می‌شود؛ چون Memory از پیام commit‌شده observation می‌گیرد، خاطرهٔ همان turn هم از دست می‌رود.
+**اصلاحات انجام‌شده:**
+- transcript eventهای Gemini Live اکنون `turn_id` پایدار و یکتا دارند و ID مشترک user/assistant در همان turn است.
+- `TurnRecorder` این شناسه را تا Host writer عبور می‌دهد؛ event بدون شناسه ثبت نمی‌شود.
+- صف محدود و قابل‌پرشدن با `mpsc::channel` جایگزین شد؛ enqueue دیگر به علت ظرفیت صف turn را drop نمی‌کند و منتظر نوشتن دیسک هم نمی‌ماند.
+- Writer برای ایجاد conversation و ذخیرهٔ transcript تا پنج بار با backoff محدود retry می‌کند. شکست نهایی با `live_history.persist_turn` و trace ID همان turn به‌صورت وضعیت `failed` ثبت می‌شود.
+- `ChatStore::append_turn` اکنون برای همان character، conversation، role و turn ID idempotent است؛ تکرار تحویل، ردیف تکراری نمی‌سازد و user/assistant می‌توانند ID مشترک turn داشته باشند.
+- Writer در مالکیت Host نگهداری می‌شود؛ پس از خاموشی Runtime و آزادشدن sender، drop کنترل‌شده صف باقی‌مانده را drain و thread را join می‌کند.
+- تست regression برای append تکراری، retry خطای موقت و drain هنگام shutdown افزوده شده است.
 
-**کار لازم:** تحویل durable/acknowledged، retry محدود، overflow قابل مشاهده و drain کنترل‌شده هنگام shutdown؛ بدون نگه‌داشتن lock صوتی در انتظار دیسک. شناسهٔ turn برای idempotency استفاده شود.
+**محدودیت باقی‌مانده:**
+این queue درون‌حافظه‌ای است. اگر خود فرایند پس از enqueue و پیش از commit SQLite crash کند یا برق قطع شود، رکورد صف به‌تنهایی durable نیست و پس از restart قابل replay نیست. برای تضمین crash-durable، هنوز outbox/spool پایدار روی دیسک با replay و acknowledgement لازم است. در صورت شکست دائمی پس از پنج retry، وضعیت failed با trace ID ثبت می‌شود و turn بی‌صدا حذف نمی‌شود.
 
-**پذیرش:** writer کند، صف پر، disk error و shutdown آزمون شوند؛ هیچ turn بدون وضعیت dropped/failed حذف نشود؛ retry پیام تکراری نسازد.
+**پذیرش باقی‌مانده:** اجرای تست‌های Rust/CI روی Windows و Android؛ آزمون کندی writer، disk full/permission/corruption، crash قبل از commit، replay و بررسی Memory observation پس از retry. تا اضافه‌شدن outbox پایدار و آزمون crash، این مورد باز می‌ماند.
 
 ## 15. BUG-015 — خطای دیتابیس تاریخچهٔ Live به فهرست خالی تبدیل می‌شود
 
