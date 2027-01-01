@@ -3,6 +3,14 @@ const CAPTURE_SHORTCUT = "Alt+S";
 const PAGE_SHORTCUTS = ["chat", "memories", "gallery", "settings", "voice"];
 import { readBooleanSetting } from "./native-settings.js";
 import { isEditableKeyboardTarget } from "./native-keyboard.js";
+import { IS_ANDROID } from "./is-android.js";
+import {
+  attachmentExtension,
+  attachmentMime,
+  isAcceptedAttachmentName,
+  normalizeAttachmentName,
+  shouldUseTauriFileDialog
+} from "../chat/attachment-file.js";
 
 const MAX_CLIPBOARD_CHARS = 2_000_000;
 const MAX_ATTACHMENT_COUNT = 5;
@@ -98,17 +106,15 @@ function dispatchPageShortcut(pageId) {
 }
 
 
-function fileNameFromPath(path) {
-  return String(path).split(/[\\/]/).pop() || "dropped-file";
+export function fileNameFromPath(path) {
+  return normalizeAttachmentName(path) || "dropped-file";
 }
 
-function isSupportedAttachment(name) {
+export function isSupportedAttachment(name, acceptValue) {
   const input = /** @type {HTMLInputElement | null} */ (document.querySelector("input.aone-file-input"));
-  const accepted = String(input?.accept || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
-  if (!accepted.length) return true;
-  const dot = name.lastIndexOf(".");
-  const extension = dot >= 0 ? name.slice(dot).toLowerCase() : "";
-  return accepted.includes(extension) || (accepted.includes("image/*") && IMAGE_EXTENSIONS.has(extension));
+  const accepted = String(acceptValue ?? input?.accept ?? "").trim();
+  if (!accepted) return true;
+  return isAcceptedAttachmentName(name, accepted);
 }
 
 async function filesFromNativePaths(paths) {
@@ -146,7 +152,8 @@ async function filesFromNativePaths(paths) {
       continue;
     }
     totalBytes += size;
-    files.push(new File([/** @type {BlobPart} */ (bytes)], name));
+    const mime = attachmentMime(name);
+    files.push(new File([/** @type {BlobPart} */ (bytes)], name, { type: mime }));
   }
   return files;
 }
@@ -241,6 +248,9 @@ export function installNativePlatform() {
   }
 
   const onFileInputClick = event => {
+    // Android's WebView picker resolves content:// grants itself and returns File objects.
+    // The desktop Tauri path dialog cannot safely replace that scoped URI with a filesystem path.
+    if (!shouldUseTauriFileDialog(IS_ANDROID)) return;
     const target = event.target;
     if (!(target instanceof HTMLInputElement) || target.type !== "file" || !target.classList.contains("aone-file-input")) return;
     event.preventDefault();
