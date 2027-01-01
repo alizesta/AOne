@@ -175,6 +175,54 @@ function dispatchFilesToComposer(files) {
   }));
 }
 
+function dispatchNativeAttachmentError(detail) {
+  window.dispatchEvent(new CustomEvent("aone-native-file-error", { detail }));
+}
+
+function filesFromAndroidPayload(detail) {
+  const entries = Array.isArray(detail?.files) ? detail.files : [];
+  const errors = Array.isArray(detail?.errors) ? detail.errors : [];
+  for (const error of errors) dispatchNativeAttachmentError(error);
+
+  const files = [];
+  let totalBytes = 0;
+  for (const entry of entries.slice(0, MAX_ATTACHMENT_COUNT)) {
+    const name = normalizeAttachmentName(entry?.name);
+    const extension = attachmentExtension(name);
+    if (!isSupportedAttachment(name)) {
+      dispatchNativeAttachmentError({ name, reason: "unsupported_type" });
+      continue;
+    }
+    const isImage = IMAGE_EXTENSIONS.has(extension);
+    const maxBytes = isImage ? MAX_IMAGE_ATTACHMENT_BYTES : MAX_FILE_ATTACHMENT_BYTES;
+    const encoded = String(entry?.b64 ?? "");
+    const declaredSize = Number(entry?.size);
+    if (!Number.isSafeInteger(declaredSize) || declaredSize <= 0
+      || declaredSize > maxBytes || totalBytes + declaredSize > MAX_ATTACHMENT_TOTAL_BYTES) {
+      dispatchNativeAttachmentError({ name, reason: "size_or_total_limit" });
+      continue;
+    }
+    let binary;
+    try {
+      binary = atob(encoded);
+    } catch {
+      dispatchNativeAttachmentError({ name, reason: "read_failed" });
+      continue;
+    }
+    if (binary.length !== declaredSize) {
+      dispatchNativeAttachmentError({ name, reason: "read_failed" });
+      continue;
+    }
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    totalBytes += bytes.byteLength;
+    files.push(new File([bytes], name, { type: attachmentMime(name, entry?.mime) }));
+  }
+  return files;
+}
+
 async function attachNativePaths(paths) {
   if (!Array.isArray(paths) || !paths.length || !document.querySelector(".aone-composer")) return [];
   if (paths.length > MAX_ATTACHMENT_COUNT) {
@@ -249,19 +297,29 @@ export function installNativePlatform() {
   }
 
   const onFileInputClick = event => {
-    // Android's WebView picker resolves content:// grants itself and returns File objects.
-    // The desktop Tauri path dialog cannot safely replace that scoped URI with a filesystem path.
-    if (!shouldUseTauriFileDialog(IS_ANDROID)) return;
     const target = event.target;
     if (!(target instanceof HTMLInputElement) || target.type !== "file" || !target.classList.contains("aone-file-input")) return;
     event.preventDefault();
+    if (!shouldUseTauriFileDialog(IS_ANDROID)) {
+      const bridge = /** @type {any} */ (window).KiraAndroid;
+      if (typeof bridge?.pickFiles !== "function") {
+        dispatchNativeAttachmentError({ reason: "dialog_failed" });
+        return;
+      }
+      bridge.pickFiles();
+      return;
+    }
     void openNativeFiles().catch(() => {
-      window.dispatchEvent(new CustomEvent("aone-native-file-error", {
-        detail: { reason: "dialog_failed" }
-      }));
+      dispatchNativeAttachmentError({ reason: "dialog_failed" });
     });
   };
   document.addEventListener("click", onFileInputClick, true);
+
+  const onAndroidFiles = event => {
+    const files = filesFromAndroidPayload(event?.detail);
+    if (files.length) dispatchFilesToComposer(files);
+  };
+  window.addEventListener("aone-android-files", onAndroidFiles);
 
   const onKeyDown = event => {
     const target = event.target;
@@ -347,6 +405,7 @@ export function installNativePlatform() {
     disposed = true;
     document.removeEventListener("keydown", onKeyDown);
     document.removeEventListener("click", onFileInputClick, true);
+    window.removeEventListener("aone-android-files", onAndroidFiles);
     for (const unlisten of unlisteners.splice(0)) {
       try { unlisten(); } catch { /* Listener already released by window teardown. */ }
     }
