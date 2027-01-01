@@ -78,7 +78,8 @@ mod tests {
             vision_enabled: false,
             minimal_thinking: false,
         
-            thinking_effort: None,}
+            thinking_effort: None,
+        }
     }
 
     fn ids(routes: &[Route]) -> Vec<&str> {
