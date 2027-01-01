@@ -1,0 +1,27 @@
+name: tmp claude3 batch3
+on:
+  push:
+    branches: [new-main]
+    paths: [".github/workflows/tmp-claude3-b3.yml"]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .tmp/claude3_b3.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .tmp/claude3_b3.py .github/workflows/tmp-claude3-b3.yml
+          git add rust Bugsbunny.md LOCAL_TESTER.md
+          git commit -m "fix(live): keep queued transcripts on disk until committed (BUG-014); close BUG-008 and BUG-013 (Claude 3)"
+          git pull --rebase origin new-main
+          git push origin HEAD:new-main
+          gh workflow run windows-desktop.yml --ref new-main
+          gh workflow run android.yml --ref new-main
