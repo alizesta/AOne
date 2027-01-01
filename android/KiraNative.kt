@@ -294,9 +294,10 @@ abstract class KiraActivity : TauriActivity() {
   }
 
   private fun androidMimeType(uri: Uri, name: String): String {
-    contentResolver.getType(uri)?.trim()?.lowercase(Locale.ROOT)?.takeIf {
-      it.matches(Regex("[a-z0-9][a-z0-9!#&^_.+-]*/[a-z0-9][a-z0-9!#&^_.+-]*"))
-    }?.let { return it }
+    runCatching { contentResolver.getType(uri) }.getOrNull()
+      ?.trim()?.lowercase(Locale.ROOT)?.takeIf {
+        it.matches(Regex("[a-z0-9][a-z0-9!#&^_.+-]*/[a-z0-9][a-z0-9!#&^_.+-]*"))
+      }?.let { return it }
     val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
     return when (extension) {
       "png" -> "image/png"
