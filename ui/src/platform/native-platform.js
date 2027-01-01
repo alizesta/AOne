@@ -111,7 +111,9 @@ export function fileNameFromPath(path) {
 }
 
 export function isSupportedAttachment(name, acceptValue) {
-  const input = /** @type {HTMLInputElement | null} */ (document.querySelector("input.aone-file-input"));
+  const input = acceptValue == null && typeof document !== "undefined"
+    ? /** @type {HTMLInputElement | null} */ (document.querySelector("input.aone-file-input"))
+    : null;
   const accepted = String(acceptValue ?? input?.accept ?? "").trim();
   if (!accepted) return true;
   return isAcceptedAttachmentName(name, accepted);
@@ -134,8 +136,7 @@ async function filesFromNativePaths(paths) {
       }));
       continue;
     }
-    const dot = name.lastIndexOf(".");
-    const extension = dot >= 0 ? name.slice(dot).toLowerCase() : "";
+    const extension = attachmentExtension(name);
     const size = Number(metadata.size);
     const maxBytes = IMAGE_EXTENSIONS.has(extension) ? MAX_IMAGE_ATTACHMENT_BYTES : MAX_FILE_ATTACHMENT_BYTES;
     if (!Number.isSafeInteger(size) || size <= 0 || size > maxBytes || totalBytes + size > MAX_ATTACHMENT_TOTAL_BYTES) {
