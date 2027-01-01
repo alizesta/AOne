@@ -246,7 +246,7 @@ mod thinking_effort_tests {
             Some("xhigh")
         );
         assert_eq!(
-            anthropic_effort_level("claude-sonnet-4-7", ThinkingEffort::High),
+            anthropic_effort_level("claude-opus-4-7", ThinkingEffort::High),
             Some("high")
         );
         assert_eq!(
