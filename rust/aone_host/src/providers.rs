@@ -209,7 +209,8 @@ impl RouteRegistry {
                     is_google: false,
                     supports_vision: false,
                     vision_enabled: false,
-                })
+                
+                        thinking_effort: None,})
             })
             .collect()
     }
@@ -1014,7 +1015,8 @@ mod route_limits_tests {
             is_google: false,
             supports_vision: false,
             vision_enabled: false,
-        }
+        
+                thinking_effort: None,}
     }
 
     #[test]
@@ -1253,7 +1255,8 @@ mod route_limits_tests {
             is_google: false,
             supports_vision: false,
             vision_enabled: false,
-        };
+        
+                thinking_effort: None,};
         let request = ModelRequest {
                 minimal_thinking: false,
             system_prompt: "system".into(),
