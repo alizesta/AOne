@@ -103,7 +103,7 @@ impl FileSkillSettingsStore {
             }
         }
         let path = self.legacy_settings.as_ref()?;
-        let doc = read_bounded_json(path, MAX_LEGACY_BYTES)?;
+        let doc = Self::read_bounded_json(path, MAX_LEGACY_BYTES)?;
         Some(SkillSettings::from_value(doc.get(SETTINGS_KEY)))
     }
 
