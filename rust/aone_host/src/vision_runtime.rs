@@ -4,7 +4,6 @@
 //! It reads the existing Settings, Capture, Voice and Vision owners; it creates no second
 //! runtime, session, worker, store or permission path.
 
-use crate::capture::CaptureHandle;
 use crate::chat_tools::{Approver, ToolContext, ToolFactory};
 use crate::vision_live::{LiveFrameSnapshot, VisionLiveController, VisionLiveStatus};
 use base64::Engine;
@@ -23,7 +22,6 @@ pub type EyeModeEnabledReader = Arc<dyn Fn() -> Result<bool, String> + Send + Sy
 pub struct VisionRuntimeGuidance {
     voice: VoiceHandle,
     vision: VisionLiveController,
-    capture: CaptureHandle,
     eye_mode_enabled: EyeModeEnabledReader,
 }
 
@@ -31,10 +29,9 @@ impl VisionRuntimeGuidance {
     pub fn new(
         voice: VoiceHandle,
         vision: VisionLiveController,
-        capture: CaptureHandle,
         eye_mode_enabled: EyeModeEnabledReader,
     ) -> Self {
-        Self { voice, vision, capture, eye_mode_enabled }
+        Self { voice, vision, eye_mode_enabled }
     }
 
     fn snapshot(&self) -> Value {
@@ -380,7 +377,7 @@ mod tests {
         let capture = capture_service.handle();
         let vision = VisionLiveController::new(capture.clone(), voice.clone());
         let enabled: EyeModeEnabledReader = Arc::new(|| Ok(true));
-        let guidance = VisionRuntimeGuidance::new(voice, vision, capture, enabled);
+        let guidance = VisionRuntimeGuidance::new(voice, vision, enabled);
         let context = ToolContext::new(
             "kira".to_owned(),
             "session".to_owned(),
@@ -401,7 +398,7 @@ mod tests {
         let capture = crate::capture::CaptureWorkerService::new().handle();
         let vision = VisionLiveController::new(capture.clone(), voice.clone());
         let disabled: EyeModeEnabledReader = Arc::new(|| Ok(false));
-        let guidance = VisionRuntimeGuidance::new(voice, vision, capture, disabled);
+        let guidance = VisionRuntimeGuidance::new(voice, vision, disabled);
         let context = ToolContext::new(
             "kira".to_owned(),
             "session".to_owned(),
