@@ -7,7 +7,7 @@ pub fn build_block(
     query: Option<&str>,
     budget: usize,
 ) -> Result<String, MemoryError> {
-    build_block_hybrid(store, character_id, older, voice_samples, now, query, None, None, 1, FACTS_SHOWN, budget)
+    build_block_hybrid(store, character_id, older, voice_samples, now, query, None, None, 1, 20_000, FACTS_SHOWN, budget)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -21,6 +21,7 @@ pub fn build_block_hybrid(
     query_vector: Option<&[f32]>,
     model_tag: Option<&str>,
     index_version: u32,
+    flat_index_cap: usize,
     top_k: usize,
     budget: usize,
 ) -> Result<String, MemoryError> {
@@ -34,7 +35,7 @@ pub fn build_block_hybrid(
     let facts = if let Some(q) = query {
         let recalled = store.retrieve_hybrid(
             character_id, q, query_vector, model_tag, index_version,
-            top_k, now, crate::retrieve::DEFAULT_TERM_DF_CAP, 4_096,
+            top_k, now, crate::retrieve::DEFAULT_TERM_DF_CAP, flat_index_cap,
         )?;
         let mut ids = Vec::with_capacity(recalled.len());
         for item in recalled {
