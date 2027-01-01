@@ -197,15 +197,33 @@ impl Drop for VoiceHistoryWriter {
     }
 }
 
+fn retry_live_history_write(
+    mut write: impl FnMut() -> Result<u64, String>,
+) -> Result<u64, String> {
+    const MAX_ATTEMPTS: usize = 5;
+    let mut last_error = "unknown transcript persistence failure".to_owned();
+    for attempt in 0..MAX_ATTEMPTS {
+        match write() {
+            Ok(id) => return Ok(id),
+            Err(error) => {
+                last_error = error;
+                if attempt + 1 < MAX_ATTEMPTS {
+                    let delay = 50u64.saturating_mul(1u64 << attempt.min(4));
+                    std::thread::sleep(std::time::Duration::from_millis(delay));
+                }
+            }
+        }
+    }
+    Err(last_error)
+}
+
 fn persist_live_history_turn(
     store: &SqliteChatStore,
     voice_store: &dyn crate::chat::ChatStore,
     turn: &LiveHistoryTurn,
 ) -> Result<u64, String> {
-    const MAX_ATTEMPTS: usize = 5;
-    let mut last_error = "unknown transcript persistence failure".to_owned();
-    for attempt in 0..MAX_ATTEMPTS {
-        let saved = store
+    retry_live_history_write(|| {
+        store
             .create_conversation(
                 "kira",
                 crate::history::LIVE_VOICE_CONVERSATION,
@@ -220,19 +238,8 @@ fn persist_live_history_turn(
                     &turn.text,
                     &turn.turn_id,
                 )
-            });
-        match saved {
-            Ok(id) => return Ok(id),
-            Err(error) => {
-                last_error = error;
-                if attempt + 1 < MAX_ATTEMPTS {
-                    let delay = 50u64.saturating_mul(1u64 << attempt.min(4));
-                    std::thread::sleep(std::time::Duration::from_millis(delay));
-                }
-            }
-        }
-    }
-    Err(last_error)
+            })
+    })
 }
 
 /// Duration in milliseconds of each startup phase, in execution order (OPT-076).
@@ -1844,6 +1851,47 @@ fn apply_route_preferences(
 ) {
     settings.manual_route_id = manual_route_id.to_owned();
     settings.failover_enabled = failover_enabled.unwrap_or(true);
+}
+
+#[cfg(test)]
+mod live_history_writer_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn live_history_retry_recovers_after_transient_store_errors() {
+        let attempts = AtomicUsize::new(0);
+        let saved = retry_live_history_write(|| {
+            let attempt = attempts.fetch_add(1, Ordering::SeqCst);
+            if attempt < 2 {
+                Err("temporary database busy".to_owned())
+            } else {
+                Ok(41)
+            }
+        });
+        assert_eq!(saved.unwrap(), 41);
+        assert_eq!(attempts.load(Ordering::SeqCst), 3);
+    }
+
+    #[test]
+    fn live_history_writer_drains_queued_turns_before_shutdown() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Arc::new(SqliteChatStore::open(directory.path().join("chat.db")).unwrap());
+        let voice_store: Arc<dyn crate::chat::ChatStore> = store.clone();
+        let (writer, sender) = VoiceHistoryWriter::spawn(Arc::clone(&store), voice_store);
+        sender.send(LiveHistoryTurn {
+            turn_id: "live-drain-test-1".to_owned(),
+            role: "user".to_owned(),
+            text: "queued transcript must be saved".to_owned(),
+        }).unwrap();
+        drop(sender);
+        drop(writer);
+        let rows = store
+            .recent("kira", crate::history::LIVE_VOICE_CONVERSATION, 10)
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].content, "queued transcript must be saved");
+    }
 }
 
 #[cfg(test)]
