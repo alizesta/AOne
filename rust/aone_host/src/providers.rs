@@ -1261,11 +1261,11 @@ mod route_limits_tests {
             thinking_effort: None,
         };
         let request = ModelRequest {
-                minimal_thinking: false,
             system_prompt: "system".into(),
             messages: Vec::new(),
             replay_policy: aone_chat::retry::ReplayPolicy::ReadOnly,
             timeout: Duration::from_secs(120),
+            minimal_thinking: false,
             thinking_effort: None,
         };
         gateway.run(&[route], &request, &AtomicBool::new(false), &mut |_| {});
