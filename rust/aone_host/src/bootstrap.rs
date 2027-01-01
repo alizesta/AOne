@@ -774,9 +774,8 @@ fn build_gateway_and_planner(
                 ..Default::default()
             },
         );
-        // Also hands the picked thinking effort to the adapter, so it runs for every route mode (BUG-126).
         let fallbacks = crate::model_commands::chat_fallback_models(&catalog_dir);
-        if manual_pinned {
+        let mut plan = if manual_pinned {
             routed
         } else {
             let saved = sh.get("routing_weights", None).ok();
@@ -795,13 +794,22 @@ fn build_gateway_and_planner(
             if failover == Some(false) {
                 ordered
             } else {
-                // one configured route has nowhere to go on a 503 or quota error
-                aone_chat::route::with_fallback_models(
-                    ordered,
-                    &fallbacks,
-                )
+                // One configured route has nowhere to go on a 503 or quota error.
+                aone_chat::route::with_fallback_models(ordered, &fallbacks)
+            }
+        };
+        // Bind the saved effort to only the exact selected model in this turn's route plan.
+        // Gemini/global adapter state is never modified, so overlapping turns cannot race.
+        if let Some((model, effort)) =
+            crate::model_commands::chat_thinking_effort(&catalog_dir)
+        {
+            if let Some(route) = plan.iter_mut().find(|route| {
+                route.model.eq_ignore_ascii_case(&model)
+            }) {
+                route.thinking_effort = Some(effort);
             }
         }
+        plan
     });
     (gateway, planner)
 }
