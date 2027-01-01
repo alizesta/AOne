@@ -70,30 +70,25 @@
 
 **رفتار گزارش‌شده:** Live مرتب قطع و دوباره متصل می‌شود؛ شروع، ادامه یا پایان نشست قابل اتکا نیست.
 
-**شواهد سورس:**
-- در `rust/aone_host/src/device.rs` تابع `configured_live_model` مقدار پیش‌فرض را `gemini-4-live` می‌گذارد و حتی مقدار صریح `gemini-live-1` یا `gemini-3.8-live` را به `gemini-4-live` تبدیل می‌کند. `rust/aone_host/src/voice_live.rs` نیز زنجیرهٔ startup را 4 → 1 → 3.8 می‌چیند. تست‌های `device.rs` و `voice_live_tests.rs` همین رفتار را تثبیت کرده‌اند. در عین حال comment بالای config در `device.rs` می‌گوید Live 1 مدل اصلی است؛ comment و رفتار واقعی با هم تناقض دارند. این رفتار با انتخاب قبلی مالک برای `gemini-live-1` به‌عنوان مدل اصلی سازگار نیست.
-- کل بودجهٔ startup برابر ۷۵ ثانیه است.
-- transport پس از حداکثر ۵ تلاش reconnect، خطای نهایی می‌دهد.
-- reconnect، session resumption و fallback در `rust/aone_voice_live_bridge/src/transport.rs` انجام می‌شوند.
+**علت قطعی در کد که اصلاح شد:**
+- Settings schema و migration مقدار اصلی `gemini-live-1` را تثبیت کرده بودند، اما `rust/aone_host/src/device.rs::configured_live_model` مقدار خالی را به `gemini-4-live` تبدیل می‌کرد و انتخاب صریح `gemini-live-1` یا `gemini-3.8-live` را نیز بی‌صدا به 4 بازنویسی می‌کرد.
+- `rust/aone_host/src/voice_live.rs` هم مدل 4 را primary و زنجیره را 4 → 1 → 3.8 تعریف می‌کرد؛ بنابراین قرارداد Settings و runtime متناقض بودند.
+- transport در `rust/aone_voice_live_bridge/src/transport.rs` reconnect، session resumption و fallback را اجرا می‌کند؛ سقف فعلی reconnect برابر پنج تلاش و بودجهٔ کل startup برابر ۷۵ ثانیه است.
 
-**نکتهٔ تشخیصی:** سقف پنج تلاش و انتخاب مدل، رفتار قطعی کد هستند؛ اما هنوز trace واقعی Android/Windows نشان نداده که قطع‌های کاربر دقیقاً از کدام عامل (شبکه، API، quota، resume، audio runtime، cancellation یا race) رخ می‌دهند.
+**اصلاح انجام‌شده:**
+- runtime در نبود مقدار معتبر، `gemini-live-1` را انتخاب می‌کند و مقدار صریح مدل را بدون تبدیل نگه می‌دارد.
+- مدل اصلی در Host برابر `gemini-live-1` است؛ fallbackهای startup به‌ترتیب `gemini-4-live` و `gemini-3.8-live` هستند.
+- مدل صریح دیگر، از جمله `gemini-4-live` یا `gemini-3.8-live`، بی‌صدا به مدل دیگری تبدیل نمی‌شود و fallback ضمنی دریافت نمی‌کند.
+- تست‌های `device.rs` و `voice_live_tests.rs` برای default، ترتیب مدل‌ها، fallback سفارشی و حفظ انتخاب صریح به‌روزرسانی شدند.
 
-**کار لازم:**
-- trace هر نشست با شناسهٔ یکتا ثبت شود: مدل، key slot بدون افشای secret، مرحلهٔ handshake، setup، resume، علت disconnect، تعداد تلاش، backoff و نتیجهٔ نهایی.
-- خطاهای fatal از retryable و quota از قطع موقت به‌طور دقیق تفکیک شوند.
-- lifecycle نشست واحد بماند؛ start تکراری، stop هم‌زمان، reconnect و لغو startup نباید چند مالک یا چند نشست موازی بسازند.
-- `gemini-live-1` به‌عنوان مدل اصلی مورد انتظار حفظ شود و فقط پس از شکست handshake، fallbackهای صریحاً تأییدشده امتحان شوند؛ انتخاب صریح کاربر نباید بی‌صدا به 4 بازنویسی شود. commentها، مقدار پیش‌فرض Settings، normalization و تست‌ها باید یک رفتار واحد را تعریف کنند.
-- تغییر مدل وسط نشست فقط با سیاست مشخص انجام شود.
-- پس از پایان retry، وضعیت نهایی به UI برسد و UI حالت Active کاذب نشان ندهد.
-- قطع و وصل transport نباید transcript، پاسخ نیمه‌تمام، ابزارهای در حال اجرا یا صوت قدیمی را به نشست تازه نشت دهد.
+**محدودیت شواهد و باقی‌مانده:**
+این اصلاح یک ناسازگاری قطعی configuration را رفع می‌کند، اما ثابت نمی‌کند علت قطع‌های گزارش‌شده فقط مدل بوده است. هنوز trace واقعی Android و Windows لازم است تا handshake، setup، resume، quota، شبکه، audio runtime و cancellation از هم تفکیک شوند. رخدادهای startup باید مدل و شمارهٔ slot کلید (بدون secret)، مرحله، مدت، علت و یک شناسهٔ هم‌بستهٔ نشست را ثبت کنند.
 
 **پذیرش:**
-- آزمون‌های fake transport برای قطع قبل/بعد از setup، رد resume، quota، قطع شبکه، stop حین reconnect و پایان سقف retry.
-- پس از reconnect، فقط یک نشست فعال باشد و پاسخ‌های تکراری یا stale audio تولید نشود.
-- Windows و Android دلیل یکسان و قابل ردیابی برای هر پایان نشست نشان دهند.
-- یک trace واقعی از گوشی و یک trace واقعی از Windows برای قطع گزارش‌شده ثبت و علت آن مشخص شود.
-
----
+- تست‌های fake transport برای قطع قبل/بعد از setup، رد resume، quota، قطع شبکه، stop حین reconnect و پایان سقف retry اجرا شوند.
+- پس از reconnect فقط یک نشست فعال بماند و transcript، پاسخ نیمه‌تمام، tool call یا صوت قدیمی به نشست تازه نشت نکند.
+- Windows و Android علت پایان نشست را به‌شکل قابل ردیابی گزارش کنند.
+- trace واقعی از یک گوشی و یک Windows برای قطع گزارش‌شده بررسی شود؛ تا پیش از آن این مورد باز می‌ماند.
 
 ## 3. BUG-003 — نبود شناسهٔ یکتا برای هر اجرای Live Vision
 
