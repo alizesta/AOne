@@ -116,7 +116,8 @@ pub struct Host {
     vision_live: crate::vision_live::VisionLiveController,
     chat: Arc<ChatService>,
     /// Drains the Live transcript writer after Runtime shuts down and releases its sender.
-    voice_history_writer: VoiceHistoryWriter,
+    // Keep the worker alive for Host's lifetime; Drop drains queued Live transcript turns.
+    _voice_history_writer: VoiceHistoryWriter,
     credential_vault: Arc<dyn aone_app::credentials::CredentialVault>,
     startup_timings: StartupTimings,
 }
@@ -1646,7 +1647,7 @@ impl Host {
                 event_lag_markers: std::sync::atomic::AtomicU64::new(0),
                 vision_live,
                 chat,
-                voice_history_writer,
+                _voice_history_writer: voice_history_writer,
                 credential_vault,
                 startup_timings,
             },
