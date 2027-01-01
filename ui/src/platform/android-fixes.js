@@ -29,22 +29,6 @@ export function installAndroidFixes(doc = document) {
   theme.addEventListener("click", () => one(".aone-theme-toggle")?.click());
   doc.body.append(latest);
 
-  // Keyboard: the WebView itself shrinks, so compare with the tallest height seen at this width.
-  let full = 0;
-  let width = 0;
-  const keyboard = () => {
-    if (win.innerWidth !== width) { width = win.innerWidth; full = 0; }
-    full = Math.max(full, win.innerHeight);
-    const height = Math.min(win.innerHeight, win.visualViewport?.height ?? win.innerHeight);
-    const typing = Boolean(doc.activeElement?.matches("input, textarea"));
-    root.classList.toggle("aone-ime", typing && full - height > 150);
-  };
-  win.addEventListener("resize", keyboard);
-  win.visualViewport?.addEventListener("resize", keyboard);
-  doc.addEventListener("focusin", keyboard);
-  doc.addEventListener("focusout", () => win.setTimeout(keyboard, 50));
-  keyboard();
-
   // Follow the newest message when the keyboard resizes the chat, unless the reader scrolled up.
   const away = new WeakMap();
   const viewport = () => one(".aone-message-viewport");
