@@ -346,6 +346,16 @@ pub fn set_picked_thinking(picked: Option<(String, &'static str)>) {
     *PICKED_THINKING.lock().unwrap_or_else(|e| e.into_inner()) = picked;
 }
 
+/// How long one call may stay silent before the next model is tried. Deep thinking the owner
+/// asked for keeps the caller's full limit.
+fn silence_limit(model: &str, limit: std::time::Duration) -> std::time::Duration {
+    const CHAT_SILENCE: std::time::Duration = std::time::Duration::from_secs(40);
+    let deep = PICKED_THINKING.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(
+        |(picked, level)| picked.eq_ignore_ascii_case(model) && matches!(*level, "HIGH" | "XHIGH"),
+    );
+    if deep { limit } else { limit.min(CHAT_SILENCE) }
+}
+
 /// `None` unless a level was picked for exactly this model.
 fn picked_thinking_config(model: &str) -> Option<Value> {
     let guard = PICKED_THINKING.lock().unwrap_or_else(|e| e.into_inner());
@@ -828,10 +838,11 @@ impl ModelProvider for GeminiProvider {
                 .map(|(_, key)| *key)
                 .unwrap_or_default();
             let label = format!("google-key-{position}");
+            let wait = silence_limit(&model, q.timeout);
             let agent = guarded_agent(
                 &url,
-                q.timeout.min(std::time::Duration::from_secs(5)),
-                q.timeout,
+                wait.min(std::time::Duration::from_secs(5)),
+                wait,
                 true,
                 true,
                 cancel,
