@@ -401,30 +401,36 @@
 **ارجاع قبلی:** درخواست مالک برای اعمال Effort روی مدل‌های پشتیبانی‌شده، نه فقط Helium
 
 **شواهد ریشه‌ای:**
-- picker قبلی فقط Gemini free/GenerateContent را فهرست می‌کرد.
+- picker فقط Gemini free/GenerateContent را نشان می‌داد و قابلیت مدل را در سطح Provider عمومی نمی‌کرد.
 - Host انتخاب را به یک `PICKED_THINKING` سراسری در adapter Gemini می‌فرستاد؛ درخواست‌های هم‌زمان می‌توانستند مقدار همدیگر را overwrite کنند.
-- `Route` و `ModelRequest` قبل از این اصلاح، قرارداد typed برای Effort نداشتند و مقدار per-request به Gateway منتقل نمی‌شد.
-- adapterهای OpenAI و Anthropic پارامترهای native effort را مصرف نمی‌کردند.
+- `Route` و `ModelRequest` قرارداد typed نداشتند و مقدار انتخاب‌شده per-request به Gateway منتقل نمی‌شد.
 
 **اصلاحات انجام‌شده:**
-- `aone_chat::route::ThinkingEffort` با سطوح Minimal/Low/Medium/High/XHigh تعریف شد و به‌صورت optional به Route و ModelRequest اضافه شد.
-- Gateway مقدار Effort را فقط از Route همان درخواست کپی می‌کند؛ تست isolation برای دو درخواست با سطح متفاوت اضافه شده است.
-- Host سطح انتخاب‌شده را از catalog ذخیره‌شده به مدل دقیق همان route متصل می‌کند؛ fallback route یا درخواست موازی به‌صورت global تغییر نمی‌کند.
-- Mutex و setter سراسری Gemini حذف شد. Adapter Gemini فقط levelهای whitelist‌شدهٔ مدل خودش را با قرارداد متناسب (thinkingLevel یا thinkingBudget) می‌فرستد؛ Minimal action و effort انتخابی با اولویت درست از هم جدا شده‌اند.
-- OpenAI فقط برای model IDهای شناخته‌شدهٔ adapter خودش `reasoning_effort` می‌فرستد؛ Minimal که برای این whitelist معتبر نیست حذف می‌شود و در درخواست‌های tool-bearing فقط مدل‌هایی که این مسیر Chat Completions را پشتیبانی می‌کنند effort می‌گیرند.
-- Anthropic فقط برای مدل‌های شناخته‌شدهٔ دارای adaptive effort، `thinking.type=adaptive` و `output_config.effort` می‌فرستد؛ Minimal و XHigh در مدل‌های قدیمی‌ترِ فاقد پشتیبانی حذف می‌شوند.
-- regression test برای ماتریس مدل/level در هر provider اضافه شد.
+- `aone_chat::route::ThinkingEffort` با سطوح Minimal/Low/Medium/High/XHigh تعریف شد و به‌صورت اختیاری روی Route و ModelRequest حمل می‌شود.
+- Gateway مقدار Effort را فقط از Route همان درخواست کپی می‌کند؛ regression test جداسازی دو درخواست با levelهای متفاوت افزوده شده است.
+- Host سطح انتخابی را به مدل دقیق انتخاب‌شده در route plan متصل می‌کند؛ state سراسری و Mutex قبلی Gemini حذف شده است.
+- Gemini فقط ترکیب‌های whitelist‌شده را می‌پذیرد و بین `thinkingLevel` و `thinkingBudget` مطابق generation فرق می‌گذارد. برای مدل‌هایی که Minimal را نمی‌پذیرند، آن را به پایین‌ترین سطح مجاز همان مدل (مانند LOW) normalize می‌کند؛ rolling aliasهایی که باید default خود Google را حفظ کنند، پارامتر صریح نمی‌گیرند.
+- OpenAI فقط روی host رسمی `api.openai.com` و شناسه‌های مدل whitelist‌شده `reasoning_effort` می‌فرستد؛ OpenAI-compatible proxy و endpoint محلی پارامتر اختصاصی OpenAI دریافت نمی‌کنند.
+- Anthropic فقط برای مدل‌های whitelist‌شده adaptive thinking، `thinking.type=adaptive` و `output_config.effort` می‌فرستد؛ Minimal در این مسیر پشتیبانی نمی‌شود و XHigh برای دو خانوادهٔ 4.6 حذف می‌شود.
+- تست‌های contract برای route isolation و whitelist مدل/level هر سه adapter اضافه شده‌اند.
+- picker برای aliasهای Gemini که adapter عمداً از default provider استفاده می‌کند، دیگر گزینهٔ Effort بی‌اثر نشان نمی‌دهد.
+
+**شواهد آزمون فعلی:**
+- UI workflow روی commit `2a00ecd6b14734f170ef1f761a79ed6be95509f4` موفق شد: ۲۲۰ تست JavaScript، typecheck، قراردادهای bridge و production build.
+- Gemini Provider Reliability روی commit `6b63dcff5919e59c0273e96c2252fafbbe1acb55` روی Ubuntu و Windows موفق شد.
+- بعد از آن فقط qualification helper مهاجرت Skills در `rust/aone_app/src/skills_service.rs` با `Self::read_bounded_json` اصلاح شد؛ workflow کامل Windows و Android برای همین HEAD جدید هنوز در حال اجراست. شکست قبلی آن دو build فقط به فراخوانی بدون `Self::` در خط ۱۰۶ مربوط بود.
 
 **باقی‌مانده:**
-- UI فعلی هنوز picker را به فهرست مدل‌های Gemini محدود می‌کند؛ provider capability endpoint و نمایش «پشتیبانی نمی‌شود» برای مدل‌های OpenAI/Anthropic هنوز اضافه نشده است. Backend در نبود قابلیت، پارامتر را حذف می‌کند و به default مدل بازمی‌گردد.
-- مدل‌هایی که whitelist نشده‌اند عمداً effort نمی‌گیرند؛ افزودن مدل جدید باید همراه مستند رسمی و آزمون باشد.
-- CI مربوط به provider/gateway و buildهای Windows/Android در حال اجراست؛ تا PASS شدن آن‌ها این مورد تأیید نهایی نیست.
+- UI هنوز picker را به Gemini محدود می‌کند؛ Chat planner فعلی routeهای سفارشی OpenAI/Anthropic را به همان مسیر Chat وارد نمی‌کند. بنابراین adapterهای آن دو Provider آمادهٔ دریافت Effort در صورت انتخاب route هستند، اما انتخاب و نمایش Effort برای آن‌ها هنوز end-to-end از UI در دسترس نیست.
+- endpoint عمومی capability برای نمایش levelهای واقعی هر Provider/Model هنوز وجود ندارد؛ whitelistها فعلاً قرارداد محافظه‌کارانهٔ adapterها هستند و مدل جدید باید با سند رسمی و تست اضافه شود.
+- build کامل Windows و Android روی HEAD فعلی باید موفق شود؛ تست‌های Provider/Gateway جداگانه روی هر دو سیستم‌عامل سبز شده‌اند، اما این به‌تنهایی جای build نهایی و آزمون واقعی دستگاه را نمی‌گیرد.
 
 **پذیرش:**
-- تست route isolation و adapter contract روی Windows/Android سبز شود.
-- مدل unsupported پارامتر نامعتبر دریافت نکند و درخواست 400 نسازد.
-- effort یک درخواست موازی یا fallback دیگری را تغییر ندهد.
-- UI قابلیت واقعی مدل/Provider را نشان دهد یا سطح انتخابی را غیرفعال/شفاف اعلام کند.
+- route isolation و adapter contract روی Windows/Ubuntu سبز بماند.
+- مدل unsupported پارامتر ناسازگار دریافت نکند و درخواست 400 نسازد.
+- Effort یک درخواست هم‌زمان یا fallback دیگر را تغییر ندهد.
+- UI برای مدل‌های قابل انتخاب، سطح واقعی را نشان دهد و برای مدل/Provider فاقد پشتیبانی کنترل بی‌اثر عرضه نکند.
+- Windows Desktop و Android APK روی HEAD نهایی کامپایل و بسته‌بندی شوند.
 
 ## 18. BUG-018 — ورود Firebase در build بدون تنظیمات همچنان قابل کلیک است
 
