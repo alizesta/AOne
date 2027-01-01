@@ -278,9 +278,9 @@ fn setup_payload_for_model(payload: &str, model: &str) -> Result<String, VoiceEr
     Ok(setup.to_string())
 }
 
-pub(crate) const PRIMARY_GEMINI_LIVE_MODEL: &str = "gemini-4-live";
-/// 4 Live leads: its free quota is far larger (Live 1 allows 20 sessions a day). After it: tried only when the one before it cannot connect.
-pub(crate) const LIVE_FALLBACK_MODELS: [&str; 2] = ["gemini-live-1", "gemini-3.8-live"];
+pub(crate) const PRIMARY_GEMINI_LIVE_MODEL: &str = "gemini-live-1";
+/// Live 1 is the owner's configured primary; these are tried only after its startup handshake fails.
+pub(crate) const LIVE_FALLBACK_MODELS: [&str; 2] = ["gemini-4-live", "gemini-3.8-live"];
 /// Total wall-clock budget for the entire startup chain, not per key/model attempt.
 const LIVE_STARTUP_BUDGET: Duration = Duration::from_secs(75);
 
@@ -324,19 +324,12 @@ fn setup_payloads_for_live_models(
         .map(|model| model.trim().trim_start_matches("models/"))
         .filter(|model| !model.is_empty())
         .unwrap_or(PRIMARY_GEMINI_LIVE_MODEL);
-    let primary = if ["gemini-live-1", "gemini-3.8-live"]
-        .iter()
-        .any(|legacy| requested_primary.eq_ignore_ascii_case(legacy))
-    {
-        PRIMARY_GEMINI_LIVE_MODEL.to_owned()
-    } else {
-        requested_primary.to_owned()
-    };
+    let primary = requested_primary.to_owned();
     object.insert("model".to_owned(), json!(format!("models/{primary}")));
     let primary_payload = setup.to_string();
 
-    // Startup-only chain: 4 Live, then Live 1, then 3.8 Live, each tried with every key. An
-    // explicitly chosen other model (e.g. duplex) is used alone.
+    // Startup-only chain: Live 1, then Live 4, then 3.8 Live, each tried with every key.
+    // An explicitly chosen other model is preserved and used alone.
     let mut payloads = vec![primary_payload.clone()];
     if primary == PRIMARY_GEMINI_LIVE_MODEL {
         for model in LIVE_FALLBACK_MODELS {
