@@ -10,8 +10,11 @@ on:
       - ".github/release/windows.json"
   workflow_dispatch:
 
+# The reusable Windows build workflow needs contents: write to refresh and
+# commit the verified Rust lockfiles. A called workflow cannot elevate the
+# caller's GITHUB_TOKEN permissions.
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: publish-windows-release
