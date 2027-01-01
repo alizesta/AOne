@@ -28,6 +28,7 @@ import android.hardware.camera2.CameraMetadata
 import android.graphics.ImageFormat
 import android.media.ImageReader
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -67,7 +68,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -85,6 +88,7 @@ abstract class KiraActivity : TauriActivity() {
   private var speechLanguage = ""
   private var pendingLiveStart = false
   private var overlaySettingsOpen = false
+  private var androidFilesPickerPending = false
   private var firebaseApp: FirebaseApp? = null
   private var firebaseAuth: FirebaseAuth? = null
   private var firebaseAuthListener: FirebaseAuth.AuthStateListener? = null
@@ -152,6 +156,9 @@ abstract class KiraActivity : TauriActivity() {
       }
 
       @JavascriptInterface
+      fun pickFiles() { runOnUiThread { openAndroidFilePicker() } }
+
+      @JavascriptInterface
       fun firebaseConfigured(): Boolean =
         firebaseAuth != null && BuildConfig.FIREBASE_WEB_CLIENT_ID.isNotBlank()
 
@@ -198,6 +205,136 @@ abstract class KiraActivity : TauriActivity() {
     firebaseAuth = null
     firebaseApp = null
     super.onDestroy()
+  }
+
+  private fun openAndroidFilePicker() {
+    if (androidFilesPickerPending) return
+    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+      addCategory(Intent.CATEGORY_OPENABLE)
+      type = "*/*"
+      putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+    }
+    runCatching {
+      androidFilesPickerPending = true
+      startActivityForResult(intent, ANDROID_FILE_PICKER_REQUEST)
+    }.onFailure {
+      androidFilesPickerPending = false
+      dispatchAndroidFiles(JSONArray(), JSONArray().put(JSONObject().put("reason", "dialog_failed")))
+    }
+  }
+
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    super.onActivityResult(requestCode, resultCode, data)
+    if (requestCode != ANDROID_FILE_PICKER_REQUEST) return
+    androidFilesPickerPending = false
+    if (resultCode != RESULT_OK || data == null) {
+      dispatchAndroidFiles(JSONArray(), JSONArray())
+      return
+    }
+
+    val selected = mutableListOf<Uri>()
+    data.clipData?.let { clips ->
+      for (index in 0 until clips.itemCount) {
+        clips.getItemAt(index)?.uri?.let(selected::add)
+      }
+    }
+    if (selected.isEmpty()) data.data?.let(selected::add)
+    val files = JSONArray()
+    val errors = JSONArray()
+    if (selected.size > MAX_ANDROID_PICKER_FILES) {
+      errors.put(JSONObject().put("reason", "file_count_limit"))
+    }
+
+    var totalBytes = 0
+    for (uri in selected.take(MAX_ANDROID_PICKER_FILES)) {
+      val name = androidDisplayName(uri)
+      val mime = androidMimeType(uri, name)
+      val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT).let {
+        if (it.isBlank()) "" else ".$it"
+      }
+      val maxBytes = if (extension in ANDROID_IMAGE_EXTENSIONS || mime.startsWith("image/"))
+        MAX_ANDROID_IMAGE_BYTES else MAX_ANDROID_FILE_BYTES
+      val remaining = MAX_ANDROID_TOTAL_BYTES - totalBytes
+      if (remaining <= 0) {
+        errors.put(JSONObject().put("name", name).put("reason", "size_or_total_limit"))
+        continue
+      }
+
+      val bytes = readAndroidDocument(uri, maxBytes, remaining)
+      if (bytes == null) {
+        errors.put(JSONObject().put("name", name).put("reason", "read_failed"))
+        continue
+      }
+      if (bytes.size > maxBytes || totalBytes + bytes.size > MAX_ANDROID_TOTAL_BYTES) {
+        errors.put(JSONObject().put("name", name).put("reason", "size_or_total_limit"))
+        continue
+      }
+      totalBytes += bytes.size
+      files.put(JSONObject()
+        .put("name", name)
+        .put("mime", mime)
+        .put("size", bytes.size)
+        .put("b64", Base64.encodeToString(bytes, Base64.NO_WRAP)))
+    }
+    dispatchAndroidFiles(files, errors)
+  }
+
+  private fun androidDisplayName(uri: Uri): String {
+    val queried = runCatching {
+      contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+          val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+          if (column >= 0) cursor.getString(column) else null
+        } else null
+      }
+    }.getOrNull()
+    return queried?.takeIf { it.isNotBlank() }
+      ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+      ?: "attachment"
+  }
+
+  private fun androidMimeType(uri: Uri, name: String): String {
+    contentResolver.getType(uri)?.trim()?.lowercase(Locale.ROOT)?.takeIf {
+      it.matches(Regex("[a-z0-9][a-z0-9!#  override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {^_.+-]*/[a-z0-9][a-z0-9!#  override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {^_.+-]*"))
+    }?.let { return it }
+    val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    return when (extension) {
+      "png" -> "image/png"
+      "jpg", "jpeg" -> "image/jpeg"
+      "gif" -> "image/gif"
+      "webp" -> "image/webp"
+      else -> "application/octet-stream"
+    }
+  }
+
+  private fun readAndroidDocument(uri: Uri, maxFileBytes: Int, remainingTotalBytes: Int): ByteArray? {
+    val limit = minOf(maxFileBytes, remainingTotalBytes)
+    if (limit <= 0) return null
+    return runCatching {
+      contentResolver.openInputStream(uri)?.use { input ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+          val count = input.read(buffer)
+          if (count < 0) break
+          total += count
+          if (total > limit) return@runCatching null
+          output.write(buffer, 0, count)
+        }
+        output.toByteArray()
+      }
+    }.getOrNull()
+  }
+
+  private fun dispatchAndroidFiles(files: JSONArray, errors: JSONArray) {
+    val payload = JSONObject().put("files", files).put("errors", errors).toString()
+    runOnUiThread {
+      speechWebView?.evaluateJavascript(
+        "window.dispatchEvent(new CustomEvent('aone-android-files',{detail:$payload}))",
+        null
+      )
+    }
   }
 
   override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -711,6 +848,12 @@ abstract class KiraActivity : TauriActivity() {
     const val SPEECH_PERMISSION_REQUEST = 72
     const val CAMERA_PERMISSION_REQUEST = 73
     const val LIVE_PERMISSION_REQUEST = 74
+    const val ANDROID_FILE_PICKER_REQUEST = 75
+    const val MAX_ANDROID_PICKER_FILES = 5
+    const val MAX_ANDROID_TOTAL_BYTES = 3 * 1024 * 1024
+    const val MAX_ANDROID_IMAGE_BYTES = 3 * 1024 * 1024
+    const val MAX_ANDROID_FILE_BYTES = 2 * 1024 * 1024
+    val ANDROID_IMAGE_EXTENSIONS = setOf(".png", ".jpg", ".jpeg", ".gif", ".webp")
     const val MAX_CAMERA_FRAME_BYTES = 4 * 1024 * 1024
     const val CAMERA_FRAME_INTERVAL_MS = 2_000L
     const val CAMERA_RETRY_INTERVAL_MS = 4_000L
