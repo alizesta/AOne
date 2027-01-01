@@ -215,6 +215,7 @@ abstract class KiraActivity : TauriActivity() {
   override fun onDestroy() {
     stopSpeechWithoutEvent()
     stopCamera(null)
+    pendingAndroidFiles.clear()
     speechWebView = null
     pendingAndroidFiles.clear()
     KiraService.setStatusListener(null)
