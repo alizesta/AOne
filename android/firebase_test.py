@@ -90,6 +90,21 @@ class FirebaseAndroidConfigTests(unittest.TestCase):
         self.assertIn(r'buildConfigField("String", "FIREBASE_APP_ID", "\"\"")', result)
         self.assertTrue(all(dependency in result for dependency in FIREBASE_DEPENDENCIES))
 
+    def test_rejects_firebase_config_without_oauth_web_client(self):
+        config_value = firebase_config()
+        config_value["client"][0]["oauth_client"] = [
+            item for item in config_value["client"][0]["oauth_client"]
+            if item.get("client_type") != 3
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            app_dir = pathlib.Path(directory)
+            (app_dir / "build.gradle.kts").write_text(GRADLE, encoding="utf-8")
+            config = app_dir / "google-services.json"
+            config.write_text(json.dumps(config_value), encoding="utf-8")
+
+            with self.assertRaisesRegex(RuntimeError, "OAuth web client"):
+                configure_firebase(app_dir, config)
+
     def test_rejects_old_firebase_registration_for_different_package(self):
         with tempfile.TemporaryDirectory() as directory:
             app_dir = pathlib.Path(directory)
