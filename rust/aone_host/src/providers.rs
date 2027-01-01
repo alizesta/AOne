@@ -1263,6 +1263,7 @@ mod route_limits_tests {
             messages: Vec::new(),
             replay_policy: aone_chat::retry::ReplayPolicy::ReadOnly,
             timeout: Duration::from_secs(120),
+            thinking_effort: None,
         };
         gateway.run(&[route], &request, &AtomicBool::new(false), &mut |_| {});
 
