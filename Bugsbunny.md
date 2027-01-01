@@ -558,7 +558,7 @@
 - تطبیق accept، هم extension و هم MIME معادل را می‌پذیرد؛ allowlist همچنان محدود است و فایل ناشناخته به‌صورت عمومی مجاز نشده است.
 - روی Desktop مسیر Tauri و `fs.stat/readFile` حفظ شده، اما نام نمایشی sanitize می‌شود و native File با MIME متناسب ساخته می‌شود.
 - روی Android، کلیک ورودی فایل به Native Bridge می‌رسد؛ `KiraNative.kt` از `ACTION_OPEN_DOCUMENT` و `ContentResolver` برای خواندن URI واقعی استفاده می‌کند. نام با `OpenableColumns.DISPLAY_NAME` و MIME با `ContentResolver.getType` گرفته می‌شود؛ fallback MIME فقط برای پسوندهای تصویری شناخته‌شده است.
-- Android انتخاب چندفایلی را با سقف ۵ فایل، سقف مجموع ۳ MiB، سقف تصویر ۳ MiB و سقف فایل دیگر ۲ MiB محدود می‌کند. URI خام به UI داده نمی‌شود؛ payload شامل نام، MIME، اندازه و bytes است و metadata قبل از evaluateJavascript به Base64 UTF-8 تبدیل می‌شود.
+- Android انتخاب چندفایلی را با سقف ۵ فایل، سقف مجموع ۳ MiB، سقف تصویر ۳ MiB و سقف فایل دیگر ۲ MiB محدود می‌کند. URI خام به UI داده نمی‌شود؛ metadata شامل شناسه، نام، MIME و اندازه با Base64 UTF-8 امن به WebView فرستاده می‌شود. bytes در Native نگه‌داری می‌شوند و UI آن‌ها را با chunkهای ۴۸ KiB از `readPickedFile` می‌خواند؛ `releasePickedFile` و `Activity.onDestroy` حافظهٔ موقت را آزاد می‌کنند.
 - UI payload را به Fileهای واقعی تبدیل می‌کند و از همان `addFiles`، preview، محدودیت‌ها و IPC مشترک Chat عبور می‌دهد؛ fallback رویداد `aone-native-files-ready` نیز برای WebViewهایی که DragEvent/DataTransfer ندارند مصرف‌کننده دارد.
 - پیام‌های خطای native، FileReader و محدودیت اندازه فقط basename را نشان می‌دهند، نه path داخلی.
 
@@ -570,9 +570,9 @@
 - عدم نمایش path مطلق در native error و انتخاب مسیر picker Android در برابر Desktop.
 
 **شواهد آزمون فعلی:**
-- UI checks روی commit `178fe2a72999e47f9860aa190695353c4e9685e8` موفق شد؛ bridge contract، typecheck، تست‌های UI و production build pass شدند.
-- Android APK برای commit `ca3b73925afa24efd3c330979335a83c315fd0b6` در صف/در حال اجرا بود؛ سپس event payload برای جلوگیری از تزریق نام فایل به JavaScript ایمن‌تر شد و commit `5c272da76f07c05006e289955c74b16a67a4700c` اجرا را دوباره trigger کرده است.
-- APK نهاییِ شامل آخرین تغییرات Kotlin هنوز PASS نشده؛ آزمون واقعی روی دستگاه Android نیز باقی است.
+- UI checks روی HEAD `fdcbd6e69e85bdcfdf0f12f6073eb9733d92f6db` موفق شد؛ bridge contract، typecheck، UI tests از جمله chunk read/release و production build pass شدند.
+- Android APK روی HEAD `fdcbd6e69e85bdcfdf0f12f6073eb9733d92f6db` وارد مرحلهٔ Build Release APK شده؛ نتیجهٔ Kotlin/Gradle، package ID و گواهی Release هنوز دریافت نشده است.
+- آزمون واقعی روی دستگاه Android نیز باقی است.
 
 **پذیرش باقی‌مانده:**
 - Android APK از HEAD نهایی بدون خطای Kotlin/Gradle ساخته شود.
