@@ -152,6 +152,10 @@ abstract class KiraActivity : TauriActivity() {
       }
 
       @JavascriptInterface
+      fun firebaseConfigured(): Boolean =
+        firebaseAuth != null && BuildConfig.FIREBASE_WEB_CLIENT_ID.isNotBlank()
+
+      @JavascriptInterface
       fun firebaseSignIn() { runOnUiThread { beginFirebaseGoogleSignIn() } }
 
       @JavascriptInterface
