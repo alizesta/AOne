@@ -3,7 +3,7 @@ use crate::common::*;
 use crate::gemini::KeySource;
 use aone_chat::gateway::{ModelProvider, ModelRequest, ToolExchange, ToolSpec, TurnOutput};
 use aone_chat::retry::ProviderError;
-use aone_chat::route::Route;
+use aone_chat::route::{Route, ThinkingEffort};
 use serde_json::{json, Value};
 use std::io::BufReader;
 use std::sync::atomic::AtomicBool;
@@ -33,6 +33,31 @@ impl OpenAiProvider {
             format!("{}/v1/chat/completions", self.base_url)
         }
     }
+}
+
+fn openai_effort_level(
+    provider: &str,
+    model: &str,
+    effort: ThinkingEffort,
+) -> Option<&'static str> {
+    if !provider.eq_ignore_ascii_case("openai") {
+        return None;
+    }
+    let model = model.rsplit('/').next().unwrap_or(model).to_ascii_lowercase();
+    let supported_model = [
+        "gpt-6.3-astra",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol",
+        "gpt-6.1-sol",
+        "gpt-5.5",
+        "gpt-5.4",
+    ]
+    .iter()
+    .any(|prefix| model == *prefix || model.starts_with(&format!("{prefix}-")));
+    if !supported_model || effort == ThinkingEffort::Minimal {
+        return None;
+    }
+    Some(effort.as_str())
 }
 
 fn user_content(m: &aone_chat::context::Message) -> Value {
@@ -121,6 +146,11 @@ impl ModelProvider for OpenAiProvider {
             );
         }
         let mut body = json!({"model": route.model, "messages": msgs, "stream": true});
+        if let Some(effort) =
+            q.thinking_effort.and_then(|level| openai_effort_level(&route.provider, &route.model, level))
+        {
+            body["reasoning_effort"] = json!(effort);
+        }
         if !tools.is_empty() {
             body["tools"] = tools
                 .iter()
@@ -187,5 +217,36 @@ impl ModelProvider for OpenAiProvider {
             acc.finish()?
         };
         Ok(TurnOutput { text: full, calls })
+    }
+}
+
+
+#[cfg(test)]
+mod thinking_effort_tests {
+    use super::openai_effort_level;
+    use aone_chat::route::ThinkingEffort;
+
+    #[test]
+    fn reasoning_effort_is_only_sent_to_known_openai_reasoning_models() {
+        assert_eq!(
+            openai_effort_level("openai", "gpt-6.3-astra", ThinkingEffort::High),
+            Some("high")
+        );
+        assert_eq!(
+            openai_effort_level("openai", "gpt-5.5", ThinkingEffort::XHigh),
+            Some("xhigh")
+        );
+        assert_eq!(
+            openai_effort_level("openai", "gpt-6.3-astra", ThinkingEffort::Minimal),
+            None
+        );
+        assert_eq!(
+            openai_effort_level("openai", "gpt-4.1", ThinkingEffort::High),
+            None
+        );
+        assert_eq!(
+            openai_effort_level("openrouter", "gpt-6.3-astra", ThinkingEffort::High),
+            None
+        );
     }
 }
