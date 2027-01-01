@@ -44,6 +44,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 /// Deterministic empty inventory used by headless Host tests; never touches OS audio/COM.
@@ -114,8 +115,71 @@ pub struct Host {
     event_lag_markers: std::sync::atomic::AtomicU64,
     vision_live: crate::vision_live::VisionLiveController,
     chat: Arc<ChatService>,
+    /// Drains the Live transcript writer after Runtime shuts down and releases its sender.
+    voice_history_writer: VoiceHistoryWriter,
     credential_vault: Arc<dyn aone_app::credentials::CredentialVault>,
     startup_timings: StartupTimings,
+}
+
+struct LiveHistoryTurn {
+    turn_id: String,
+    role: String,
+    text: String,
+}
+
+struct VoiceHistoryWriter {
+    stop: Arc<AtomicBool>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for VoiceHistoryWriter {
+    fn drop(&mut self) {
+        // Host is dropped after Runtime::shutdown; the worker drains the queued turns before exit.
+        self.stop.store(true, Ordering::Release);
+        if let Some(worker) = self.worker.take() {
+            if worker.thread().id() != std::thread::current().id() {
+                let _ = worker.join();
+            }
+        }
+    }
+}
+
+fn persist_live_history_turn(
+    store: &SqliteChatStore,
+    voice_store: &dyn crate::chat::ChatStore,
+    turn: &LiveHistoryTurn,
+) -> Result<u64, String> {
+    const MAX_ATTEMPTS: usize = 5;
+    let mut last_error = "unknown transcript persistence failure".to_owned();
+    for attempt in 0..MAX_ATTEMPTS {
+        let saved = store
+            .create_conversation(
+                "kira",
+                crate::history::LIVE_VOICE_CONVERSATION,
+                "Voice (Live)",
+                &serde_json::json!({}),
+            )
+            .and_then(|conversation| {
+                voice_store.append_turn(
+                    "kira",
+                    &conversation,
+                    &turn.role,
+                    &turn.text,
+                    &turn.turn_id,
+                )
+            });
+        match saved {
+            Ok(id) => return Ok(id),
+            Err(error) => {
+                last_error = error;
+                if attempt + 1 < MAX_ATTEMPTS {
+                    let delay = 50u64.saturating_mul(1u64 << attempt.min(4));
+                    std::thread::sleep(std::time::Duration::from_millis(delay));
+                }
+            }
+        }
+    }
+    Err(last_error)
 }
 
 /// Duration in milliseconds of each startup phase, in execution order (OPT-076).
@@ -1158,7 +1222,7 @@ fn install_composite_tools(
     text_capture: crate::capture::CaptureHandle,
     store: Arc<SqliteChatStore>,
     memory: aone_app::memory_emotion::MemoryHandle,
-) {
+) -> VoiceHistoryWriter {
     let composite_tools: Arc<dyn crate::chat_tools::ToolFactory> =
         Arc::new(crate::chat_tools::CompositeToolFactory::new(tool_factories));
     chat.set_tools(Arc::clone(&composite_tools));
@@ -1205,38 +1269,76 @@ fn install_composite_tools(
             (f64::from(bottom - top) * sy).round() as i64,
         ))
     });
-    // Voice turns go to one "Voice (Live)" conversation, through the same observer as typed chat,
-    // so they show up in history and feed automatic memory.
+    // Voice turns go to one "Voice (Live)" conversation through the same observer as typed
+    // chat. An unbounded queue prevents disk latency from rejecting a transcript; stable IDs make
+    // writer retries and replay idempotent.
     let voice_store = crate::memory_observer::ObservingStore::new(store.clone(), memory);
-    // Written on its own thread: the caller holds the voice lock and must not wait for the disk.
-    let (turns, incoming) = std::sync::mpsc::sync_channel::<(String, String)>(256);
+    let (turns, incoming) = std::sync::mpsc::channel::<LiveHistoryTurn>();
+    let stop = Arc::new(AtomicBool::new(false));
+    let worker_stop = Arc::clone(&stop);
+    let worker_store = Arc::clone(&store);
     let writer = std::thread::Builder::new()
         .name("aone-voice-history".to_owned())
-        .spawn(move || {
-            for (role, text) in incoming {
-                let saved = store
-                    .create_conversation(
-                        "kira",
-                        crate::history::LIVE_VOICE_CONVERSATION,
-                        "Voice (Live)",
-                        &serde_json::json!({}),
-                    )
-                    .and_then(|id| {
-                        crate::chat::ChatStore::append(&voice_store, "kira", &id, &role, &text)
-                    });
-                if let Err(error) = saved {
-                    eprintln!("AOne: a voice turn was not saved: {error}");
+        .spawn(move || loop {
+            match incoming.recv_timeout(std::time::Duration::from_millis(100)) {
+                Ok(turn) => {
+                    if let Err(error) = persist_live_history_turn(
+                        &worker_store,
+                        &voice_store,
+                        &turn,
+                    ) {
+                        eprintln!(
+                            "AOne: Live transcript persistence failed after 5 attempts (turn={}, role={}): {error}",
+                            turn.turn_id, turn.role
+                        );
+                        aone_app::telemetry_runtime::record(aone_core::telemetry::RuntimeEvent {
+                            component: "live_history".to_owned(),
+                            operation: "persist_turn".to_owned(),
+                            status: "failed".to_owned(),
+                            duration_ms: None,
+                            trace_id: Some(turn.turn_id),
+                            details: vec![
+                                ("role".to_owned(), turn.role),
+                                ("attempts".to_owned(), "5".to_owned()),
+                            ],
+                        });
+                    }
                 }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                    if worker_stop.load(Ordering::Acquire) =>
+                {
+                    break;
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
             }
         });
-    if let Err(error) = writer {
-        eprintln!("AOne: voice history is off: {error}");
-    }
-    let record: crate::live_tool_port::TurnRecorder = Arc::new(move |role: &str, text: &str| {
-        if turns.try_send((role.to_owned(), text.to_owned())).is_err() {
-            eprintln!("AOne: a voice turn was not saved: the history queue is unavailable");
+    let worker = match writer {
+        Ok(worker) => Some(worker),
+        Err(error) => {
+            eprintln!("AOne: Live history writer could not start: {error}");
+            None
         }
-    });
+    };
+    let voice_history_writer = VoiceHistoryWriter { stop, worker };
+    let record: crate::live_tool_port::TurnRecorder =
+        Arc::new(move |turn_id: &str, role: &str, text: &str| {
+            let turn = LiveHistoryTurn {
+                turn_id: turn_id.to_owned(),
+                role: role.to_owned(),
+                text: text.to_owned(),
+            };
+            if turns.send(turn).is_err() {
+                aone_app::telemetry_runtime::record(aone_core::telemetry::RuntimeEvent {
+                    component: "live_history".to_owned(),
+                    operation: "enqueue_turn".to_owned(),
+                    status: "unavailable".to_owned(),
+                    duration_ms: None,
+                    trace_id: Some(turn_id.to_owned()),
+                    details: vec![("role".to_owned(), role.to_owned())],
+                });
+            }
+        });
     live_tools.install(Arc::new(
         crate::live_tool_port::PortLiveExecutor::new(
             composite_tools,
@@ -1270,6 +1372,7 @@ fn install_composite_tools(
         .with_text_finder(find_text)
         .with_recorder(record),
     ));
+    voice_history_writer
 }
 
 /// Phase 22 (IPC registration): Settings and Brain-reflection commands.
@@ -1458,7 +1561,7 @@ impl Host {
         register_skills_and_mcp(&mut dispatcher, &cfg, &mut tool_factories)?;
         lap(&mut startup_timings, &mut mark, "register_skills_and_mcp");
         tool_factories.push(Arc::new(memory_tools));
-        install_composite_tools(
+        let voice_history_writer = install_composite_tools(
             tool_factories,
             chat.clone(),
             hub.clone(),
@@ -1492,6 +1595,7 @@ impl Host {
                 event_lag_markers: std::sync::atomic::AtomicU64::new(0),
                 vision_live,
                 chat,
+                voice_history_writer,
                 credential_vault,
                 startup_timings,
             },
