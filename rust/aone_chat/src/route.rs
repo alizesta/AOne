@@ -121,6 +121,42 @@ pub enum Kind {
     Cloud,
 }
 
+/// Per-request reasoning effort selected for one exact route/model.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ThinkingEffort {
+    Minimal,
+    Low,
+    Medium,
+    High,
+    XHigh,
+}
+
+impl ThinkingEffort {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Minimal => "minimal",
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::XHigh => "xhigh",
+        }
+    }
+
+    pub const fn gemini_level(self) -> &'static str {
+        match self {
+            Self::Minimal => "MINIMAL",
+            Self::Low => "LOW",
+            Self::Medium => "MEDIUM",
+            Self::High => "HIGH",
+            Self::XHigh => "XHIGH",
+        }
+    }
+
+    pub const fn is_deep(self) -> bool {
+        matches!(self, Self::High | Self::XHigh)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Route {
     pub id: String,
@@ -131,6 +167,8 @@ pub struct Route {
     pub supports_vision: bool,
     pub vision_enabled: bool,
     pub minimal_thinking: bool,
+    /// Optional effort for this exact route. It is copied into the request before adapter dispatch.
+    pub thinking_effort: Option<ThinkingEffort>,
 }
 
 #[derive(Clone, Debug)]
