@@ -538,7 +538,8 @@ mod tests {
                     supports_vision: false,
                     vision_enabled: false,
                 
-                        thinking_effort: None,}],
+                    thinking_effort: None,
+                }],
                 user_text: "When is the meeting?".into(),
                 reply: "The meeting is on your calendar. ".repeat(4),
             },
