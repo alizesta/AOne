@@ -604,6 +604,20 @@ mod topic_title_tests {
     }
 
     #[test]
+    fn repeated_role_delivery_with_the_same_turn_id_is_idempotent() {
+        let (store, root) = store("idempotent-turn");
+        store.create_conversation("kira", "conv-idempotent", "Voice (Live)", &json!({})).unwrap();
+        let first = store.append_turn("kira", "conv-idempotent", "user", "spoken turn", "live-42").unwrap();
+        let replay = store.append_turn("kira", "conv-idempotent", "user", "spoken turn", "live-42").unwrap();
+        assert_eq!(replay, first);
+        let assistant = store.append_turn("kira", "conv-idempotent", "assistant", "spoken answer", "live-42").unwrap();
+        assert_ne!(assistant, first);
+        assert_eq!(store.recent("kira", "conv-idempotent", 10).unwrap().len(), 2);
+        drop(store);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn custom_conversation_title_without_auto_marker_is_preserved() {
         let (store, root) = store("custom");
         store.create_conversation("kira", "conv-custom", "Manual title", &json!({})).unwrap();
