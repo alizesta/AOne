@@ -6,7 +6,7 @@
 //! Provider drivers are adapters behind `ModelProvider`; they own no route manager.
 use crate::context::Message;
 use crate::retry::{decide_with_policy, ProviderError, ReplayPolicy, RetryDecision};
-use crate::route::Route;
+use crate::route::{Route, ThinkingEffort};
 use crate::state::{ProviderRuntimeState, QuotaBlock};
 use aone_core::kernel::MonotonicClock;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -22,6 +22,8 @@ pub struct ModelRequest {
     pub timeout: Duration,
     /// Per-request minimal thinking flag for action turns.
     pub minimal_thinking: bool,
+    /// Set by the Gateway from the exact selected Route; never shared between requests.
+    pub thinking_effort: Option<ThinkingEffort>,
 }
 
 /// A function the model may call. `schema` is a JSON-Schema object for the arguments.
@@ -246,8 +248,10 @@ impl ModelGateway {
         if let Some(timeout) = self.limits_for(&route.id).timeout {
             routed.timeout = timeout;
         }
-        // `request.minimal_thinking` marks a bounded question, which the Google driver serves with a
-        // cheaper model. The owner's effort setting stays on the route so it never swaps the model.
+        // Bind the effort to this route for this request only. A fallback or concurrent turn
+        // cannot observe another model's selection.
+        routed.thinking_effort = route.thinking_effort;
+        // `request.minimal_thinking` remains an independent bounded-action hint.
         routed
     }
 
