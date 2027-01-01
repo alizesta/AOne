@@ -72,6 +72,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
 /** MainActivity extends this: permissions and the bridge used by the Android UI. */
@@ -89,6 +91,7 @@ abstract class KiraActivity : TauriActivity() {
   private var pendingLiveStart = false
   private var overlaySettingsOpen = false
   private var androidFilesPickerPending = false
+  private val pendingAndroidFiles = ConcurrentHashMap<String, ByteArray>()
   private var firebaseApp: FirebaseApp? = null
   private var firebaseAuth: FirebaseAuth? = null
   private var firebaseAuthListener: FirebaseAuth.AuthStateListener? = null
@@ -159,6 +162,20 @@ abstract class KiraActivity : TauriActivity() {
       fun pickFiles() { runOnUiThread { openAndroidFilePicker() } }
 
       @JavascriptInterface
+      fun readPickedFile(id: String, offset: Int, length: Int): String {
+        val bytes = pendingAndroidFiles[id] ?: return ""
+        if (offset < 0 || length <= 0 || length > ANDROID_FILE_CHUNK_BYTES) return ""
+        if (offset >= bytes.size) return ""
+        val end = minOf(bytes.size, offset + length)
+        return Base64.encodeToString(bytes.copyOfRange(offset, end), Base64.NO_WRAP)
+      }
+
+      @JavascriptInterface
+      fun releasePickedFile(id: String) {
+        pendingAndroidFiles.remove(id)
+      }
+
+      @JavascriptInterface
       fun firebaseConfigured(): Boolean =
         firebaseAuth != null && BuildConfig.FIREBASE_WEB_CLIENT_ID.isNotBlank()
 
@@ -199,6 +216,7 @@ abstract class KiraActivity : TauriActivity() {
     stopSpeechWithoutEvent()
     stopCamera(null)
     speechWebView = null
+    pendingAndroidFiles.clear()
     KiraService.setStatusListener(null)
     firebaseAuthListener?.let { listener -> firebaseAuth?.removeAuthStateListener(listener) }
     firebaseAuthListener = null
@@ -209,6 +227,7 @@ abstract class KiraActivity : TauriActivity() {
 
   private fun openAndroidFilePicker() {
     if (androidFilesPickerPending) return
+    pendingAndroidFiles.clear()
     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
       addCategory(Intent.CATEGORY_OPENABLE)
       type = "*/*"
@@ -270,11 +289,13 @@ abstract class KiraActivity : TauriActivity() {
         continue
       }
       totalBytes += bytes.size
+      val fileId = UUID.randomUUID().toString()
+      pendingAndroidFiles[fileId] = bytes
       files.put(JSONObject()
+        .put("id", fileId)
         .put("name", name)
         .put("mime", mime)
-        .put("size", bytes.size)
-        .put("b64", Base64.encodeToString(bytes, Base64.NO_WRAP)))
+        .put("size", bytes.size))
     }
     dispatchAndroidFiles(files, errors)
   }
@@ -855,6 +876,7 @@ abstract class KiraActivity : TauriActivity() {
     const val MAX_ANDROID_TOTAL_BYTES = 3 * 1024 * 1024
     const val MAX_ANDROID_IMAGE_BYTES = 3 * 1024 * 1024
     const val MAX_ANDROID_FILE_BYTES = 2 * 1024 * 1024
+    const val ANDROID_FILE_CHUNK_BYTES = 48 * 1024
     val ANDROID_IMAGE_EXTENSIONS = setOf(".png", ".jpg", ".jpeg", ".gif", ".webp")
     const val MAX_CAMERA_FRAME_BYTES = 4 * 1024 * 1024
     const val CAMERA_FRAME_INTERVAL_MS = 2_000L
