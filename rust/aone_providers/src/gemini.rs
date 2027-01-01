@@ -386,7 +386,6 @@ fn effort_supported(model: &str, effort: ThinkingEffort) -> bool {
         || model.starts_with("gemini-3.5-")
         || model.starts_with("gemini-3.6-")
         || model.starts_with("gemini-3-flash")
-        || model.starts_with("gemini-flash-lite-latest")
     {
         Some([true, true, true, true, false])
     } else if model.starts_with("gemini-3.7-")
