@@ -1466,6 +1466,16 @@ mod picked_thinking_tests {
         assert!(effort_supported("gemini-2.5-flash", ThinkingEffort::Minimal));
         assert!(!effort_supported("gemini-2.5-flash", ThinkingEffort::XHigh));
         assert!(!effort_supported("unknown-model", ThinkingEffort::High));
+        // The rolling Flash-Lite alias deliberately uses Google's built-in default only.
+        assert!(!effort_supported("gemini-flash-lite-latest", ThinkingEffort::Low));
+        assert_eq!(
+            request_thinking_config(
+                "gemini-flash-lite-latest",
+                false,
+                Some(ThinkingEffort::Low)
+            ),
+            None
+        );
         assert_eq!(
             request_thinking_config("gemini-4-neon", false, Some(ThinkingEffort::XHigh)),
             Some(json!({"thinkingLevel": "XHIGH"}))
