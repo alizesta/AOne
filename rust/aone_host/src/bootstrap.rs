@@ -132,6 +132,59 @@ struct VoiceHistoryWriter {
     worker: Option<std::thread::JoinHandle<()>>,
 }
 
+impl VoiceHistoryWriter {
+    fn spawn(
+        store: Arc<SqliteChatStore>,
+        voice_store: Arc<dyn crate::chat::ChatStore>,
+    ) -> (Self, std::sync::mpsc::Sender<LiveHistoryTurn>) {
+        let (turns, incoming) = std::sync::mpsc::channel::<LiveHistoryTurn>();
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker_stop = Arc::clone(&stop);
+        let writer = std::thread::Builder::new()
+            .name("aone-voice-history".to_owned())
+            .spawn(move || loop {
+                match incoming.recv_timeout(std::time::Duration::from_millis(100)) {
+                    Ok(turn) => {
+                        if let Err(error) =
+                            persist_live_history_turn(&store, voice_store.as_ref(), &turn)
+                        {
+                            eprintln!(
+                                "AOne: Live transcript persistence failed after 5 attempts (turn={}, role={}): {error}",
+                                turn.turn_id, turn.role
+                            );
+                            aone_app::telemetry_runtime::record(aone_core::telemetry::RuntimeEvent {
+                                component: "live_history".to_owned(),
+                                operation: "persist_turn".to_owned(),
+                                status: "failed".to_owned(),
+                                duration_ms: None,
+                                trace_id: Some(turn.turn_id),
+                                details: vec![
+                                    ("role".to_owned(), turn.role),
+                                    ("attempts".to_owned(), "5".to_owned()),
+                                ],
+                            });
+                        }
+                    }
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                        if worker_stop.load(Ordering::Acquire) =>
+                    {
+                        break;
+                    }
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            });
+        let worker = match writer {
+            Ok(worker) => Some(worker),
+            Err(error) => {
+                eprintln!("AOne: Live history writer could not start: {error}");
+                None
+            }
+        };
+        (Self { stop, worker }, turns)
+    }
+}
+
 impl Drop for VoiceHistoryWriter {
     fn drop(&mut self) {
         // Host is dropped after Runtime::shutdown; the worker drains the queued turns before exit.
@@ -1269,58 +1322,12 @@ fn install_composite_tools(
             (f64::from(bottom - top) * sy).round() as i64,
         ))
     });
-    // Voice turns go to one "Voice (Live)" conversation through the same observer as typed
-    // chat. An unbounded queue prevents disk latency from rejecting a transcript; stable IDs make
-    // writer retries and replay idempotent.
-    let voice_store = crate::memory_observer::ObservingStore::new(store.clone(), memory);
-    let (turns, incoming) = std::sync::mpsc::channel::<LiveHistoryTurn>();
-    let stop = Arc::new(AtomicBool::new(false));
-    let worker_stop = Arc::clone(&stop);
-    let worker_store = Arc::clone(&store);
-    let writer = std::thread::Builder::new()
-        .name("aone-voice-history".to_owned())
-        .spawn(move || loop {
-            match incoming.recv_timeout(std::time::Duration::from_millis(100)) {
-                Ok(turn) => {
-                    if let Err(error) = persist_live_history_turn(
-                        &worker_store,
-                        &voice_store,
-                        &turn,
-                    ) {
-                        eprintln!(
-                            "AOne: Live transcript persistence failed after 5 attempts (turn={}, role={}): {error}",
-                            turn.turn_id, turn.role
-                        );
-                        aone_app::telemetry_runtime::record(aone_core::telemetry::RuntimeEvent {
-                            component: "live_history".to_owned(),
-                            operation: "persist_turn".to_owned(),
-                            status: "failed".to_owned(),
-                            duration_ms: None,
-                            trace_id: Some(turn.turn_id),
-                            details: vec![
-                                ("role".to_owned(), turn.role),
-                                ("attempts".to_owned(), "5".to_owned()),
-                            ],
-                        });
-                    }
-                }
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-                    if worker_stop.load(Ordering::Acquire) =>
-                {
-                    break;
-                }
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
-            }
-        });
-    let worker = match writer {
-        Ok(worker) => Some(worker),
-        Err(error) => {
-            eprintln!("AOne: Live history writer could not start: {error}");
-            None
-        }
-    };
-    let voice_history_writer = VoiceHistoryWriter { stop, worker };
+    // Voice turns share the normal transcript observer and are queued without blocking the
+    // voice event handler on disk I/O.
+    let voice_store: Arc<dyn crate::chat::ChatStore> = Arc::new(
+        crate::memory_observer::ObservingStore::new(store.clone(), memory),
+    );
+    let (voice_history_writer, turns) = VoiceHistoryWriter::spawn(store.clone(), voice_store);
     let record: crate::live_tool_port::TurnRecorder =
         Arc::new(move |turn_id: &str, role: &str, text: &str| {
             let turn = LiveHistoryTurn {
