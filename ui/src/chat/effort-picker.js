@@ -21,7 +21,8 @@ export function effortLevels(id) {
   if (/^gemini-(4|3\.[78]|2\.5-pro)/.test(id)) return noMinimal;
   if (/^gemini-3(\.1)?-pro/.test(id)) return noMinimal;
   if (/^gemini-(2\.5-flash|3\.1-flash-lite|3\.[56]|3-flash|flash-lite-latest)/.test(id)) return upToHigh;
-  if (/^gemini-(flash|pro)-latest/.test(id)) return noMinimal;
+  // The latest aliases intentionally keep provider defaults; the adapter cannot safely
+  // override their thinking configuration without a model-specific contract.
   return [];
 }
 
