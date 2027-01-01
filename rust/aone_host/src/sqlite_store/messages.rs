@@ -414,6 +414,23 @@ pub(super) fn topic_title(text: &str) -> Option<String> {
     Some(title)
 }
 
+/// Reproduces the old first-message-only title so existing installations can safely
+/// recognize legacy auto titles without mistaking owner-renamed titles for generated ones.
+fn legacy_topic_title(text: &str) -> Option<String> {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.chars().count() < 8 || line.starts_with('/') {
+        return None;
+    }
+    let mut title: String = line.chars().take(40).collect();
+    if line.chars().count() > 40 {
+        if let Some(space) = title.rfind(' ').filter(|space| *space > 20) {
+            title.truncate(space);
+        }
+        title.push('…');
+    }
+    Some(title)
+}
+
 fn topic_score(text: &str) -> usize {
     const STOP_WORDS: &[&str] = &[
         "من", "می", "میخوام", "می‌خوام", "میخواهم", "می‌خواهم", "و", "در", "به",
@@ -476,7 +493,7 @@ fn refresh_auto_title(
     // Existing installations have no source marker. Treat a title as auto-generated only
     // when it exactly matches the legacy first-message title; every other custom title is manual.
     if source.is_none() && !is_placeholder {
-        let legacy_title = messages.iter().find_map(|message| topic_title(message));
+        let legacy_title = messages.iter().find_map(|message| legacy_topic_title(message));
         if legacy_title.as_deref() != Some(current_title.as_str()) {
             return Ok(());
         }
