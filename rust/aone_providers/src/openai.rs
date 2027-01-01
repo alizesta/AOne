@@ -54,7 +54,10 @@ fn openai_effort_level(
     ]
     .iter()
     .any(|prefix| model == *prefix || model.starts_with(&format!("{prefix}-")));
-    if !supported_model || effort == ThinkingEffort::Minimal {
+    // The current Chat Completions endpoint does not support tool calling for these
+    // GPT-6 model families. Do not add reasoning_effort to a tool-bearing request there.
+    let tool_capable = model.starts_with("gpt-5.5") || model.starts_with("gpt-5.4");
+    if !supported_model || effort == ThinkingEffort::Minimal || (has_tools && !tool_capable) {
         return None;
     }
     Some(effort.as_str())
@@ -147,7 +150,9 @@ impl ModelProvider for OpenAiProvider {
         }
         let mut body = json!({"model": route.model, "messages": msgs, "stream": true});
         if let Some(effort) =
-            q.thinking_effort.and_then(|level| openai_effort_level(&route.provider, &route.model, level))
+            q.thinking_effort.and_then(|level| {
+                openai_effort_level(&route.provider, &route.model, level, !tools.is_empty())
+            })
         {
             body["reasoning_effort"] = json!(effort);
         }
@@ -229,24 +234,32 @@ mod thinking_effort_tests {
     #[test]
     fn reasoning_effort_is_only_sent_to_known_openai_reasoning_models() {
         assert_eq!(
-            openai_effort_level("openai", "gpt-6.3-astra", ThinkingEffort::High),
+            openai_effort_level("openai", "gpt-6.3-astra", ThinkingEffort::High, false),
             Some("high")
         );
         assert_eq!(
-            openai_effort_level("openai", "gpt-5.5", ThinkingEffort::XHigh),
+            openai_effort_level("openai", "gpt-5.5", ThinkingEffort::XHigh, false),
             Some("xhigh")
         );
         assert_eq!(
-            openai_effort_level("openai", "gpt-6.3-astra", ThinkingEffort::Minimal),
+            openai_effort_level("openai", "gpt-6.3-astra", ThinkingEffort::Minimal, false),
             None
         );
         assert_eq!(
-            openai_effort_level("openai", "gpt-4.1", ThinkingEffort::High),
+            openai_effort_level("openai", "gpt-4.1", ThinkingEffort::High, false),
             None
         );
         assert_eq!(
-            openai_effort_level("openrouter", "gpt-6.3-astra", ThinkingEffort::High),
+            openai_effort_level("openrouter", "gpt-6.3-astra", ThinkingEffort::High, false),
             None
+        );
+        assert_eq!(
+            openai_effort_level("openai", "gpt-6.3-astra", ThinkingEffort::High, true),
+            None
+        );
+        assert_eq!(
+            openai_effort_level("openai", "gpt-5.5", ThinkingEffort::High, true),
+            Some("high")
         );
     }
 }
