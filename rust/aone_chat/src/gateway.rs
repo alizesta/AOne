@@ -199,6 +199,13 @@ fn resume_request(request: &ModelRequest, shown: &str) -> ModelRequest {
     resumed
 }
 
+fn bind_route_effort(route: &Route, mut request: ModelRequest) -> ModelRequest {
+    // Bind the effort to this route for this request only. A fallback or concurrent turn
+    // cannot observe another model's selection.
+    request.thinking_effort = route.thinking_effort;
+    request
+}
+
 pub struct ModelGateway {
     provider: Arc<dyn ModelProvider>,
     state: Arc<ProviderRuntimeState>,
@@ -248,11 +255,7 @@ impl ModelGateway {
         if let Some(timeout) = self.limits_for(&route.id).timeout {
             routed.timeout = timeout;
         }
-        // Bind the effort to this route for this request only. A fallback or concurrent turn
-        // cannot observe another model's selection.
-        routed.thinking_effort = route.thinking_effort;
-        // `request.minimal_thinking` remains an independent bounded-action hint.
-        routed
+        bind_route_effort(route, routed)
     }
 
     pub fn state(&self) -> &ProviderRuntimeState {
@@ -538,5 +541,47 @@ impl ModelGateway {
         let error = last
             .unwrap_or_else(|| ProviderError::new("no_route", "No usable provider route", false));
         (TurnOutcome::Failed { error, partial }, attempts)
+    }
+}
+
+
+#[cfg(test)]
+mod thinking_effort_route_tests {
+    use super::*;
+
+    fn route(effort: Option<ThinkingEffort>) -> Route {
+        Route {
+            id: "route".to_owned(),
+            provider: "google".to_owned(),
+            model: "gemini-4-neon".to_owned(),
+            kind: crate::route::Kind::Cloud,
+            is_google: true,
+            supports_vision: false,
+            vision_enabled: false,
+            minimal_thinking: false,
+            thinking_effort: effort,
+        }
+    }
+
+    fn request() -> ModelRequest {
+        ModelRequest {
+            system_prompt: String::new(),
+            messages: Vec::new(),
+            replay_policy: ReplayPolicy::ReadOnly,
+            timeout: Duration::from_secs(30),
+            minimal_thinking: false,
+            thinking_effort: None,
+        }
+    }
+
+    #[test]
+    fn each_route_gets_only_its_own_effort() {
+        let low = bind_route_effort(&route(Some(ThinkingEffort::Low)), request());
+        let high = bind_route_effort(&route(Some(ThinkingEffort::High)), request());
+        let default = bind_route_effort(&route(None), request());
+        assert_eq!(low.thinking_effort, Some(ThinkingEffort::Low));
+        assert_eq!(high.thinking_effort, Some(ThinkingEffort::High));
+        assert_eq!(default.thinking_effort, None);
+        assert_eq!(low.thinking_effort, Some(ThinkingEffort::Low));
     }
 }
