@@ -176,6 +176,7 @@ function dispatchFilesToComposer(files) {
 }
 
 function dispatchNativeAttachmentError(detail) {
+  if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent("aone-native-file-error", { detail }));
 }
 
