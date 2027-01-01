@@ -560,14 +560,17 @@ fn build_and_start_runtime(
     device_inventory_service: DeviceInventoryService,
     capture_service: CaptureWorkerService,
     brain_service: BrainRuntimeService,
+    skills_service: aone_app::skills_service::SkillsRuntimeService,
 ) -> Result<
     (
         Runtime,
         aone_app::memory_emotion::EmotionHandle,
         aone_app::memory_emotion::MemoryHandle,
+        aone_app::skills_service::SkillsHandle,
     ),
     String,
 > {
+    let skills = skills_service.handle();
     let (builder, emotion, memory) = domain.register_into(
         RuntimeBuilder::new()
             .register(startup_health_service)
@@ -579,12 +582,13 @@ fn build_and_start_runtime(
             .register(voice_service)
             .register(device_inventory_service)
             .register(capture_service)
-            .register(brain_service),
+            .register(brain_service)
+            .register(skills_service),
     );
     let mut runtime = builder.build().map_err(|e| format!("{e:?}"))?;
     runtime.start().map_err(|e| format!("{e:?}"))?;
 
-    Ok((runtime, emotion, memory))
+    Ok((runtime, emotion, memory, skills))
 }
 
 /// Phase 8 (recovery): Settings recovery, then the legacy-credential journal (SEC-003/SEC-014).
@@ -802,7 +806,11 @@ fn build_gateway_and_planner(
 }
 
 /// Phase 12 (persistence): shared AOne prompt.
-fn create_shared_prompt(profiles: ProfileHandle, settings: SettingsHandleArc) -> Arc<SharedPrompt> {
+fn create_shared_prompt(
+    profiles: ProfileHandle,
+    settings: SettingsHandleArc,
+    skills: aone_app::skills_service::SkillsHandle,
+) -> Arc<SharedPrompt> {
     let persona = Arc::new(move || {
         settings
             .get("persona", None)
@@ -810,21 +818,34 @@ fn create_shared_prompt(profiles: ProfileHandle, settings: SettingsHandleArc) ->
             .and_then(|value| value.as_str().map(str::to_owned))
             .unwrap_or_default()
     });
-    Arc::new(ProfilePrompt::new(profiles).with_persona(persona))
+    Arc::new(
+        ProfilePrompt::new(profiles)
+            .with_persona(persona)
+            .with_skills(skills),
+    )
 }
 
 /// Phase 14 (wiring): Gemini Live sessions get the same bounded memory block as text chat (OPT-085).
-fn install_live_memory_provider(memory: aone_app::memory_emotion::MemoryHandle) {
-    {
-        // OPT-085: Gemini Live sessions get the same bounded memory block as text chat.
-        let live_memory = memory.clone();
-        crate::device::set_live_memory_provider(Arc::new(move |character: &str| {
-            aone_core::CharacterId::new(character)
-                .ok()
-                .and_then(|id| live_memory.build_context(&id, &[], false, None, 4_000).ok())
-                .unwrap_or_default()
-        }));
-    }
+fn install_live_memory_provider(
+    memory: aone_app::memory_emotion::MemoryHandle,
+    skills: aone_app::skills_service::SkillsHandle,
+) {
+    // Gemini Live receives the same character-scoped Memory and untrusted Skill guidance as Chat.
+    crate::device::set_live_memory_provider(Arc::new(move |character: &str| {
+        let mut context = aone_core::CharacterId::new(character)
+            .ok()
+            .and_then(|id| memory.build_context(&id, &[], false, None, 4_000).ok())
+            .unwrap_or_default();
+        if let Ok(guidance) = skills.prompt_for(character) {
+            if !guidance.trim().is_empty() {
+                if !context.is_empty() {
+                    context.push_str("\n\n");
+                }
+                context.push_str(&guidance);
+            }
+        }
+        context
+    }));
 }
 
 /// Phase 16 (wiring): chat service with Memory and crash evidence attached.
@@ -1254,14 +1275,11 @@ fn register_host_ipc(
 /// Phase 20 (IPC registration): Skills and MCP; the MCP tool factory joins the Chat tool set.
 fn register_skills_and_mcp(
     dispatcher: &mut Dispatcher,
+    skills: aone_app::skills_service::SkillsHandle,
     cfg: &HostConfig,
     tool_factories: &mut ToolFactories,
 ) -> Result<(), String> {
-    let skills = Arc::new(
-        aone_app::skills::SharedSkillService::new(cfg.data_dir.join("skills"))
-            .map_err(|e| e.to_string())?,
-    );
-    crate::skills::register(dispatcher, skills, cfg.data_dir.clone())?;
+    crate::skills::register(dispatcher, skills)?;
     let mcp_runtime = crate::mcp::register(dispatcher, cfg.data_dir.clone())?;
     tool_factories.push(Arc::new(crate::mcp_runtime::McpToolFactory::new(
         mcp_runtime,
@@ -1475,7 +1493,15 @@ impl Host {
             &mut mark,
             "create_memory_emotion_domain",
         );
-        let (runtime, emotion, memory) = build_and_start_runtime(
+        let skills_service = aone_app::skills_service::SkillsRuntimeService::new(
+            cfg.data_dir.join("skills"),
+            aone_app::skills_service::FileSkillSettingsStore::new(
+                cfg.data_dir.join(aone_app::skills_service::ENABLEMENT_FILE),
+            )
+            .with_legacy_state_file(cfg.data_dir.join("skills_state.json"))
+            .with_legacy_settings(cfg.data_dir.join("settings.json")),
+        );
+        let (runtime, emotion, memory, skills) = build_and_start_runtime(
             domain,
             startup_health_service,
             crash_service,
@@ -1487,6 +1513,7 @@ impl Host {
             device_inventory_service,
             capture_service,
             brain_service,
+            skills_service,
         )?;
         lap(&mut startup_timings, &mut mark, "build_and_start_runtime");
         recover_settings_secrets(settings_handle.clone(), credential_vault.clone());
@@ -1499,9 +1526,9 @@ impl Host {
         let (gateway, planner) =
             build_gateway_and_planner(&cfg, settings_handle.clone(), table, route_registry.clone());
         lap(&mut startup_timings, &mut mark, "build_gateway_and_planner");
-        let prompt = create_shared_prompt(profiles.clone(), settings_handle.clone());
+        let prompt = create_shared_prompt(profiles.clone(), settings_handle.clone(), skills.clone());
         lap(&mut startup_timings, &mut mark, "create_shared_prompt");
-        install_live_memory_provider(memory.clone());
+        install_live_memory_provider(memory.clone(), skills.clone());
         lap(
             &mut startup_timings,
             &mut mark,
@@ -1572,7 +1599,7 @@ impl Host {
         )?;
         lap(&mut startup_timings, &mut mark, "register_host_ipc");
         crate::health_check::register(&mut dispatcher, health)?;
-        register_skills_and_mcp(&mut dispatcher, &cfg, &mut tool_factories)?;
+        register_skills_and_mcp(&mut dispatcher, skills.clone(), &cfg, &mut tool_factories)?;
         lap(&mut startup_timings, &mut mark, "register_skills_and_mcp");
         tool_factories.push(Arc::new(memory_tools));
         let voice_history_writer = install_composite_tools(
